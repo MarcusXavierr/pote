@@ -87,10 +87,10 @@
   --food-lentil-ink: #563413;
   --food-lentil-on: #341b01;
   /* embutido */
-  --food-sausage: #e0907e;
-  --food-sausage-tint: #ffebe7;
-  --food-sausage-ink: #5d2e24;
-  --food-sausage-on: #3a150d;
+  --food-cured-meat: #e0907e;
+  --food-cured-meat-tint: #ffebe7;
+  --food-cured-meat-ink: #5d2e24;
+  --food-cured-meat-on: #3a150d;
   /* tomate */
   --food-tomato: #e2483a;
   --food-tomato-tint: #ffebe8;
@@ -107,15 +107,15 @@
   --food-carrot-ink: #612c07;
   --food-carrot-on: #3a1600;
   /* abobora */
-  --food-pumpkin: #f2a65a;
-  --food-pumpkin-tint: #ffeddd;
-  --food-pumpkin-ink: #5a3202;
-  --food-pumpkin-on: #5a3202;
+  --food-squash: #f2a65a;
+  --food-squash-tint: #ffeddd;
+  --food-squash-ink: #5a3202;
+  --food-squash-on: #5a3202;
   /* folha */
-  --food-leaf: #2f7a3c;
-  --food-leaf-tint: #e1f7e2;
-  --food-leaf-ink: #184921;
-  --food-leaf-on: #ffffff;
+  --food-greens: #2f7a3c;
+  --food-greens-tint: #e1f7e2;
+  --food-greens-ink: #184921;
+  --food-greens-on: #ffffff;
   /* broto */
   --food-sprout: #9ccb6b;
   --food-sprout-tint: #e7f6da;
@@ -132,8 +132,8 @@
   --food-fish-ink: #2b404d;
   --food-fish-on: #2b404d;
   /* leite */
-  --food-milk: #d6e4f1;
-  --food-milk-tint: #ecf1f5;
-  --food-milk-ink: #303f4c;
-  --food-milk-on: #303f4c;
+  --food-dairy: #edebe7;
+  --food-dairy-tint: #f1f0ee;
+  --food-dairy-ink: #3f3d38;
+  --food-dairy-on: #3f3d38;
 }
