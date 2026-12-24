@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
-import { type Locator, page } from "vitest/browser"
+import { type Locator, page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { Button } from "./Button"
 import { expectEasyToTouch, expectEnoughContrast } from "./testing"
@@ -42,7 +42,13 @@ async function passTime(ms: number) {
   })
 }
 
-/** Clicks and `expect.element` also move a fake clock, so a toast that is late could still pass. */
+/** Shows the neutral toast without moving a fake clock, which a click does while it waits. */
+async function deleteFromKeyboard() {
+  deleteButton.element().focus()
+  await userEvent.keyboard("{Enter}")
+}
+
+/** `expect.element` also moves a fake clock, so a toast that is late could still pass. */
 async function expectClosedByNow(toast: Locator) {
   vi.useRealTimers()
   await expect.element(toast).not.toBeInTheDocument()
@@ -69,11 +75,13 @@ describe("as time passes", () => {
 
   test("a neutral toast closes by itself", async () => {
     await render(SCREEN)
-    await deleteButton.click()
-    await expect.element(neutralToast).toHaveTextContent(DELETED)
+    // Away from the toast, which waits while the pointer is on it.
+    await deleteButton.hover()
+    await deleteFromKeyboard()
 
     await passTime(7000)
     await expect.element(neutralToast).toBeVisible()
+    await expect.element(neutralToast).toHaveTextContent(DELETED)
     await passTime(1000)
     await expectClosedByNow(neutralToast)
   })
@@ -98,9 +106,10 @@ describe("as time passes", () => {
 
   test("the same toast shown again starts its time over", async () => {
     await render(SCREEN)
+    await deleteButton.hover()
     for (let times = 0; times < 2; times += 1) {
-      await deleteButton.click()
-      await passTime(5000)
+      await deleteFromKeyboard()
+      await passTime(7000)
       await expect.element(neutralToast).toBeVisible()
     }
   })
