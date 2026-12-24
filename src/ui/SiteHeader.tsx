@@ -45,9 +45,15 @@ export function SiteHeader() {
   )
 }
 
+// Safari 16 has no popover.
+function hideList(list: HTMLElement | null) {
+  if ("hidePopover" in HTMLElement.prototype) list?.hidePopover()
+}
+
 /**
  * The tabs and the language switch in a list, for screens too narrow for them. The browser opens and
- * closes it (popover), because the 404 page never loads JavaScript.
+ * closes it (popover), because the 404 page never loads JavaScript. Browsers without popover get the
+ * list always open, below the logo.
  */
 function MobileMenu() {
   const id = useId()
@@ -59,7 +65,7 @@ function MobileMenu() {
   // The header stays on the screen when the page changes, so Back would leave the list open.
   // `pagehide` is for the language links: Back from them restores this document as it was left.
   useEffect(() => {
-    const close = () => listRef.current?.hidePopover()
+    const close = () => hideList(listRef.current)
     const unsubscribe = router.subscribe("onBeforeNavigate", ({ pathChanged }) => {
       if (pathChanged) close()
     })
@@ -71,11 +77,11 @@ function MobileMenu() {
   }, [router])
 
   return (
-    <div className="group sm:hidden">
+    <div className="group not-supports-[selector(:popover-open)]:w-full sm:hidden">
       <button
         type="button"
         popoverTarget={id}
-        className="bg-surface-sunken text-label text-ink flex min-h-11 items-center gap-1.5 rounded-full px-3.5"
+        className="bg-surface-sunken text-label text-ink flex min-h-11 items-center gap-1.5 rounded-full px-3.5 not-supports-[selector(:popover-open)]:hidden"
       >
         {current ? current.label() : m.menu_fallback()}
         <Icon
@@ -92,7 +98,7 @@ function MobileMenu() {
         id={id}
         ref={listRef}
         popover="auto"
-        className="bg-surface text-ink shadow-card absolute inset-x-4 top-17 bottom-auto m-0 h-auto w-auto rounded-[20px] border-0 p-1.5"
+        className="bg-surface text-ink shadow-card absolute inset-x-4 top-17 bottom-auto m-0 h-auto w-auto rounded-[20px] border-0 p-1.5 not-supports-[selector(:popover-open)]:static"
       >
         <nav aria-label={m.menu_label()} className="flex flex-col gap-0.5">
           {NAV.map(({ to, label }) => (
@@ -101,7 +107,7 @@ function MobileMenu() {
               to={to}
               activeOptions={CURRENT_PAGE}
               // The effect above does not see a click on the page that is already open.
-              onClick={() => listRef.current?.hidePopover()}
+              onClick={() => hideList(listRef.current)}
               className="group/item text-body aria-[current=page]:bg-brand-tint aria-[current=page]:text-brand-strong flex min-h-12 items-center justify-between rounded-[14px] px-4 font-bold aria-[current=page]:font-extrabold"
             >
               {label()}

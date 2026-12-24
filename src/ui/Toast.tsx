@@ -87,7 +87,7 @@ function ToastCard({ id, toast, onClose }: ToastCardProps) {
       ) : (
         <Icon name="check" size={20} className="text-toast-ink-muted flex-none" />
       )}
-      <p className="text-body flex-1">{message}</p>
+      <p className="text-body flex-1 wrap-anywhere">{message}</p>
       <button
         type="button"
         aria-label={m.toast_close()}
