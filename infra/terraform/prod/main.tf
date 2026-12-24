@@ -63,7 +63,7 @@ resource "aws_s3_bucket_policy" "allow_cloudfront" {
 resource "aws_cloudfront_function" "index_rewrite" {
   name = "pote-prod-index-rewrite"
   runtime = "cloudfront-js-2.0"
-  code = file("${path.module}/index_rewrite.js")
+  code = file("${path.module}/index-rewrite.js")
 }
 
 data "aws_cloudfront_cache_policy" "optimized" {
