@@ -1,10 +1,12 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "menu_label": "Principal",
+  "menu_fallback": "Menu",
   "nav_builder": "Montar",
   "nav_lunchboxes": "Minhas marmitas",
   "nav_goals": "Metas",
   "language_switch_label": "Idioma",
+  "toast_close": "Fechar",
   "builder_meta_title": "Pote · Monte sua marmita e veja as calorias",
   "builder_meta_description": "Monte sua marmita escolhendo os ingredientes e as gramas, e veja calorias, proteína, carboidrato, gordura e fibra.",
   "builder_title": "Seu pote de hoje",

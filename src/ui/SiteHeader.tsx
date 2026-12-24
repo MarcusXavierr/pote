@@ -1,5 +1,7 @@
-import { Link, linkOptions } from "@tanstack/react-router"
+import { Link, linkOptions, useMatchRoute, useRouter } from "@tanstack/react-router"
+import { useEffect, useId, useRef } from "react"
 import { m } from "../paraglide/messages.js"
+import { Icon } from "./Icon"
 import { LanguageSwitch } from "./LanguageSwitch"
 
 // Holds the message functions, not their texts: the language is only known while rendering.
@@ -9,31 +11,114 @@ const NAV = linkOptions([
   { to: "/metas", label: m.nav_goals },
 ])
 
+const CURRENT_PAGE = { exact: true, includeSearch: false }
+
 export function SiteHeader() {
   return (
-    <header className="flex flex-wrap items-center gap-4 sm:gap-3">
+    <header className="flex flex-wrap items-center gap-2 sm:gap-3">
       <Link to="/" className="me-auto flex items-center gap-2.5">
         <img src="/favicon.svg" alt="" width={42} height={42} />
         <span className="text-wordmark">
           pote<span className="text-brand">.</span>
         </span>
       </Link>
+      <MobileMenu />
       <nav
         aria-label={m.menu_label()}
-        className="bg-surface-sunken order-last flex w-full gap-1 rounded-full p-1 sm:order-none sm:w-auto"
+        className="bg-surface-sunken hidden gap-1 rounded-full p-1 sm:flex"
       >
         {NAV.map(({ to, label }) => (
           <Link
             key={to}
             to={to}
-            activeOptions={{ exact: true, includeSearch: false }}
-            className="text-label text-ink-muted aria-[current=page]:bg-surface aria-[current=page]:text-ink flex min-h-11 flex-1 items-center justify-center rounded-full px-2 whitespace-nowrap transition-colors aria-[current=page]:shadow-sm sm:px-4"
+            activeOptions={CURRENT_PAGE}
+            className="text-label text-ink-muted aria-[current=page]:bg-surface aria-[current=page]:text-ink flex min-h-11 items-center justify-center rounded-full px-4 whitespace-nowrap transition-colors aria-[current=page]:shadow-sm"
           >
             {label()}
           </Link>
         ))}
       </nav>
-      <LanguageSwitch />
+      <div className="hidden sm:block">
+        <LanguageSwitch />
+      </div>
     </header>
+  )
+}
+
+/**
+ * The tabs and the language switch in a list, for screens too narrow for them. The browser opens and
+ * closes it (popover), because the 404 page never loads JavaScript.
+ */
+function MobileMenu() {
+  const id = useId()
+  const listRef = useRef<HTMLDivElement>(null)
+  const matchRoute = useMatchRoute()
+  const router = useRouter()
+  const current = NAV.find(({ to }) => matchRoute({ to, includeSearch: false }))
+
+  // The header stays on the screen when the page changes, so Back would leave the list open.
+  // `pagehide` is for the language links: Back from them restores this document as it was left.
+  useEffect(() => {
+    const close = () => listRef.current?.hidePopover()
+    const unsubscribe = router.subscribe("onBeforeNavigate", ({ pathChanged }) => {
+      if (pathChanged) close()
+    })
+    window.addEventListener("pagehide", close)
+    return () => {
+      unsubscribe()
+      window.removeEventListener("pagehide", close)
+    }
+  }, [router])
+
+  return (
+    <div className="group sm:hidden">
+      <button
+        type="button"
+        popoverTarget={id}
+        className="bg-surface-sunken text-label text-ink flex min-h-11 items-center gap-1.5 rounded-full px-3.5"
+      >
+        {current ? current.label() : m.menu_fallback()}
+        <Icon
+          name="chevron-down"
+          size={16}
+          className="transition-transform group-has-[:popover-open]:rotate-180 motion-reduce:transition-none"
+        />
+      </button>
+      {/*
+        No display class here: it would show the list while it is closed.
+        `top-17` is the page's top padding (16px), this row (44px) and an 8px gap.
+      */}
+      <div
+        id={id}
+        ref={listRef}
+        popover="auto"
+        className="bg-surface text-ink shadow-card absolute inset-x-4 top-17 bottom-auto m-0 h-auto w-auto rounded-[20px] border-0 p-1.5"
+      >
+        <nav aria-label={m.menu_label()} className="flex flex-col gap-0.5">
+          {NAV.map(({ to, label }) => (
+            <Link
+              key={to}
+              to={to}
+              activeOptions={CURRENT_PAGE}
+              // The effect above does not see a click on the page that is already open.
+              onClick={() => listRef.current?.hidePopover()}
+              className="group/item text-body aria-[current=page]:bg-brand-tint aria-[current=page]:text-brand-strong flex min-h-12 items-center justify-between rounded-[14px] px-4 font-bold aria-[current=page]:font-extrabold"
+            >
+              {label()}
+              <Icon
+                name="check"
+                className="text-brand-strong invisible group-aria-[current=page]/item:visible"
+              />
+            </Link>
+          ))}
+        </nav>
+        <div className="border-line mt-1.5 flex items-center justify-between border-t-2 ps-4 pt-1.5">
+          <span aria-hidden="true" className="text-label text-ink-muted">
+            {m.language_switch_label()}
+          </span>
+          <LanguageSwitch />
+        </div>
+      </div>
+    </div>
   )
 }

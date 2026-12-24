@@ -1,0 +1,60 @@
+import type { ComponentProps } from "react"
+import { Icon, type IconName } from "./Icon"
+
+const VARIANTS = {
+  primary: "bg-brand-strong text-surface shadow-primary hover:bg-brand-deep",
+  secondary: "bg-surface-sunken text-ink hover:bg-line",
+  tonal: "bg-surface-sunken text-brand-strong hover:bg-brand-tint",
+}
+
+const SIZES = {
+  normal: "min-h-11 gap-1.5 px-[18px] text-label",
+  large: "min-h-13 gap-2 px-[26px] text-body font-extrabold",
+}
+
+type ButtonProps = ComponentProps<"button"> & {
+  /** One primary button per screen. */
+  variant: keyof typeof VARIANTS
+  size?: keyof typeof SIZES
+  icon?: IconName
+}
+
+/** `className` is only for the button's place on the screen, such as its width or margin. */
+export function Button({
+  variant,
+  size = "normal",
+  icon,
+  className = "",
+  children,
+  ...rest
+}: ButtonProps) {
+  return (
+    <button
+      type="button"
+      {...rest}
+      className={`disabled:bg-surface-sunken disabled:text-ink-muted inline-flex items-center justify-center rounded-full whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:shadow-none ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+    >
+      {icon && <Icon name={icon} />}
+      {children}
+    </button>
+  )
+}
+
+type IconButtonProps = Omit<ComponentProps<"button">, "children" | "aria-label"> & {
+  /** What the button does, for people who cannot see the icon. */
+  label: string
+  icon: IconName
+}
+
+export function IconButton({ label, icon, className = "", ...rest }: IconButtonProps) {
+  return (
+    <button
+      type="button"
+      {...rest}
+      aria-label={label}
+      className={`bg-surface-sunken text-ink hover:bg-line inline-flex size-11 items-center justify-center rounded-full transition-colors ${className}`}
+    >
+      <Icon name={icon} />
+    </button>
+  )
+}

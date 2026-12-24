@@ -3,6 +3,7 @@ import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-r
 import { getLocale } from "../paraglide/runtime.js"
 import { SiteHeader } from "../ui/SiteHeader"
 import appCss from "../ui/styles/app.css?url"
+import { ToastProvider } from "../ui/Toast"
 import { useIsUnknownUrl } from "../ui/useIsUnknownUrl"
 
 export const Route = createRootRoute({
@@ -39,12 +40,14 @@ function RootDocument() {
         <HeadContent />
       </head>
       <body>
-        <div className="mx-auto flex max-w-[1140px] flex-col gap-8 px-4 pt-4 pb-18 sm:px-6 sm:pt-7">
-          <SiteHeader />
-          <main>
-            <Outlet />
-          </main>
-        </div>
+        <ToastProvider>
+          <div className="mx-auto flex max-w-[1140px] flex-col gap-8 px-4 pt-4 pb-18 sm:px-6 sm:pt-7">
+            <SiteHeader />
+            <main>
+              <Outlet />
+            </main>
+          </div>
+        </ToastProvider>
         {isUnknownUrl ? null : <Scripts />}
       </body>
     </html>
