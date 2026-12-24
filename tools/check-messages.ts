@@ -15,8 +15,9 @@ const names = new Set(catalogs.flatMap(({ messages }) => Object.keys(messages)))
 
 for (const { file, messages } of catalogs) {
   for (const name of names) {
-    const isMissing = !Object.hasOwn(messages, name)
     const text = messages[name]
+    // A list holds plural variants. Paraglide reads a nested object as messages with other names.
+    const isMissing = typeof text !== "string" && !Array.isArray(text)
     const isEmpty = typeof text === "string" && text.trim() === ""
     if (!isMissing && !isEmpty) continue
     console.error(`messages/${file}: ${isMissing ? "missing" : "empty"} "${name}"`)

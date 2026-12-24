@@ -120,6 +120,13 @@ for (const from of LOCALES) {
 
 for (const { url, to, target, screen } of [
   { url: "/?marmita=abc123", to: "en", target: "/en?marmita=abc123", screen: "builder" },
+  // The router would turn this id into a number and the repeated key into JSON.
+  {
+    url: "/?marmita=12345e67&tag=a&tag=b",
+    to: "en",
+    target: "/en?marmita=12345e67&tag=a&tag=b",
+    screen: "builder",
+  },
   {
     url: "/en/goals?marmita=abc123",
     to: "pt-BR",
