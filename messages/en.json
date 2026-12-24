@@ -1,0 +1,23 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "menu_label": "Main",
+  "nav_builder": "Build",
+  "nav_lunchboxes": "My lunchboxes",
+  "nav_goals": "Goals",
+  "language_switch_label": "Language",
+  "builder_meta_title": "Pote · Build your lunchbox and see the calories",
+  "builder_meta_description": "Build your lunchbox by picking foods and grams, and see calories, protein, carbs, fat and fiber.",
+  "builder_title": "Your pot today",
+  "builder_intro": "Pick foods and grams to see the calories and macros in your lunchbox.",
+  "lunchboxes_meta_title": "My lunchboxes · Pote",
+  "lunchboxes_meta_description": "The lunchboxes you saved, ready to use again and adjust.",
+  "lunchboxes_title": "My lunchboxes",
+  "lunchboxes_intro": "The lunchboxes you save show up here.",
+  "goals_meta_title": "Your goals · Pote",
+  "goals_meta_description": "Set how many calories and macros you want in a day and see how much goes in each lunchbox.",
+  "goals_title": "Your goals",
+  "goals_intro": "Say how much you want to eat in a day. We suggest how much goes in each lunchbox. It's a suggestion, not a limit.",
+  "not_found_title": "Page not found",
+  "not_found_body": "This address doesn't exist.",
+  "not_found_link": "Build a lunchbox"
+}

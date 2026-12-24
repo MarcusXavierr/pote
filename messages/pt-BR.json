@@ -1,0 +1,23 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "menu_label": "Principal",
+  "nav_builder": "Montar",
+  "nav_lunchboxes": "Minhas marmitas",
+  "nav_goals": "Metas",
+  "language_switch_label": "Idioma",
+  "builder_meta_title": "Pote · Monte sua marmita e veja as calorias",
+  "builder_meta_description": "Monte sua marmita escolhendo os ingredientes e as gramas, e veja calorias, proteína, carboidrato, gordura e fibra.",
+  "builder_title": "Seu pote de hoje",
+  "builder_intro": "Escolha os ingredientes e as gramas pra ver as calorias e os macros da marmita.",
+  "lunchboxes_meta_title": "Minhas marmitas · Pote",
+  "lunchboxes_meta_description": "As marmitas que você salvou, prontas pra usar de novo e ajustar as gramas.",
+  "lunchboxes_title": "Minhas marmitas",
+  "lunchboxes_intro": "As marmitas que você salvar aparecem aqui.",
+  "goals_meta_title": "Suas metas · Pote",
+  "goals_meta_description": "Defina quantas calorias e macros quer comer no dia e veja quanto vai em cada marmita.",
+  "goals_title": "Suas metas",
+  "goals_intro": "Diga quanto quer comer no dia. A gente sugere quanto vai em cada marmita. É uma sugestão, não um limite.",
+  "not_found_title": "Página não encontrada",
+  "not_found_body": "Esse endereço não existe.",
+  "not_found_link": "Montar uma marmita"
+}

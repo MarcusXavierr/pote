@@ -1,7 +1,9 @@
 import nunitoLatin from "@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2?url"
-import { createRootRoute, HeadContent, Outlet, Scripts, useMatch } from "@tanstack/react-router"
+import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router"
+import { getLocale } from "../paraglide/runtime.js"
 import { SiteHeader } from "../ui/SiteHeader"
 import appCss from "../ui/styles/app.css?url"
+import { useIsUnknownUrl } from "../ui/useIsUnknownUrl"
 
 export const Route = createRootRoute({
   head: () => ({
@@ -28,11 +30,11 @@ export const Route = createRootRoute({
 
 function RootDocument() {
   // 404.html is served on any URL, and the router cannot hydrate a page built for another URL.
-  // It is only text and a link, so it never starts the app.
-  const isUnknownUrl = useMatch({ from: "/$", shouldThrow: false }) !== undefined
+  // It is only text and links, so it never starts the app.
+  const isUnknownUrl = useIsUnknownUrl()
 
   return (
-    <html lang="pt-BR">
+    <html lang={getLocale()}>
       <head>
         <HeadContent />
       </head>
