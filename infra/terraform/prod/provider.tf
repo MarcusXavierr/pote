@@ -22,5 +22,10 @@ terraform {
 
 provider "aws" {
   region = "us-east-1"
+
+  assume_role {
+    role_arn     = "arn:aws:iam::892954364092:role/pote-terraform"
+    session_name = "terraform"
+  }
 }
 

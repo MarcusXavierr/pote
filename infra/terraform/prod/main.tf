@@ -25,7 +25,7 @@ resource "aws_cloudfront_origin_access_control" "oac" {
 # Then we create our policy for our bucket
 data "aws_iam_policy_document" "origin_bucket_policy" {
   statement {
-    sid    = "AllowCloudFrontServicePrincipalReadWrite"
+    sid    = "AllowCloudFrontServicePrincipalReadOnly"
     effect = "Allow"
 
     principals {
@@ -34,9 +34,7 @@ data "aws_iam_policy_document" "origin_bucket_policy" {
     }
 
     actions = [
-      "s3:GetObject",
-      "s3:PutObject",
-      "s3:ListObject"
+      "s3:GetObject"
     ]
 
     resources = [
@@ -52,7 +50,7 @@ data "aws_iam_policy_document" "origin_bucket_policy" {
 }
 
 # Then we finally set the bucket policy, saying that we allow cloudfront
-# to read, write and list objects from the bucket
+# to read objects from the bucket
 resource "aws_s3_bucket_policy" "allow_cloudfront" {
   bucket = aws_s3_bucket.site.id
   policy = data.aws_iam_policy_document.origin_bucket_policy.json
@@ -73,7 +71,7 @@ data "aws_cloudfront_cache_policy" "optimized" {
 resource "aws_cloudfront_distribution" "s3_distribution" {
   origin {
     domain_name              = aws_s3_bucket.site.bucket_regional_domain_name
-    origin_access_control_id = aws_cloudfront_origin_access_control.default.id
+    origin_access_control_id = aws_cloudfront_origin_access_control.oac.id
     origin_id                = local.s3_origin_id
   }
 
@@ -90,6 +88,7 @@ resource "aws_cloudfront_distribution" "s3_distribution" {
     target_origin_id = local.s3_origin_id
     cache_policy_id = data.aws_cloudfront_cache_policy.optimized.id
     viewer_protocol_policy = "redirect-to-https"
+    compress = true
 
     function_association {
         event_type   = "viewer-request"
