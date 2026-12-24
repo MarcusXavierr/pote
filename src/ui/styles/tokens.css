@@ -66,6 +66,16 @@
   --food-chicken-tint: #f5f0e6;
   --food-chicken-ink: #453c29;
   --food-chicken-on: #453c29;
+  /* carne crua clara */
+  --food-raw-pink: #f0c0be;
+  --food-raw-pink-tint: #fbeceb;
+  --food-raw-pink-ink: #503534;
+  --food-raw-pink-on: #503534;
+  /* manteiga */
+  --food-butter: #f3e6a4;
+  --food-butter-tint: #f4f1de;
+  --food-butter-ink: #453d14;
+  --food-butter-on: #453d14;
   /* gema */
   --food-yolk: #f2c230;
   --food-yolk-tint: #fbefd2;
@@ -76,11 +86,21 @@
   --food-beef-tint: #ffebe6;
   --food-beef-ink: #602c1c;
   --food-beef-on: #ffffff;
+  /* feijao vermelho */
+  --food-red-bean: #773a40;
+  --food-red-bean-tint: #feebeb;
+  --food-red-bean-ink: #582f32;
+  --food-red-bean-on: #ffffff;
   /* feijao */
   --food-bean: #5a3825;
   --food-bean-tint: #faede6;
   --food-bean-ink: #4f372a;
   --food-bean-on: #ffffff;
+  /* cafe */
+  --food-coffee: #3a312c;
+  --food-coffee-tint: #f3efed;
+  --food-coffee-ink: #423c38;
+  --food-coffee-on: #ffffff;
   /* lentilha */
   --food-lentil: #b9824f;
   --food-lentil-tint: #ffecdd;
