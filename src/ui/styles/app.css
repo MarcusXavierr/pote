@@ -1,0 +1,113 @@
+@import "tailwindcss";
+@import "@fontsource-variable/nunito/wght.css";
+@import "./tokens.css";
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-line: var(--line);
+  --color-scrim: var(--scrim);
+  --color-brand-tint: var(--brand-tint);
+  --color-brand-ring: var(--brand-ring);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-deep: var(--brand-deep);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-brand: var(--ink-brand);
+  --color-macro-protein: var(--macro-protein);
+  --color-macro-protein-tint: var(--macro-protein-tint);
+  --color-macro-protein-ink: var(--macro-protein-ink);
+  --color-macro-carb: var(--macro-carb);
+  --color-macro-carb-tint: var(--macro-carb-tint);
+  --color-macro-carb-ink: var(--macro-carb-ink);
+  --color-macro-fat: var(--macro-fat);
+  --color-macro-fat-tint: var(--macro-fat-tint);
+  --color-macro-fat-ink: var(--macro-fat-ink);
+  --color-macro-fiber: var(--macro-fiber);
+  --color-macro-fiber-tint: var(--macro-fiber-tint);
+  --color-macro-fiber-ink: var(--macro-fiber-ink);
+  --color-macro-marker: var(--macro-marker);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning-ink: var(--warning-ink);
+  --color-error: var(--error);
+  --color-error-tint: var(--error-tint);
+  --color-error-ink: var(--error-ink);
+  --color-toast-bg: var(--toast-bg);
+  --color-toast-ink: var(--toast-ink);
+  --color-toast-ink-muted: var(--toast-ink-muted);
+  --color-toast-error: var(--toast-error);
+}
+
+/* Design spacing (4, 8, 12, 16, 24, 28, 32px) is Tailwind's 1, 2, 3, 4, 6, 7, 8. Pills are rounded-full. */
+@theme {
+  --font-sans: "Nunito Variable", system-ui, sans-serif;
+
+  --text-kcal-hero: 4.5rem;
+  --text-kcal-hero--line-height: 1;
+  --text-kcal-hero--font-weight: 900;
+  --text-kcal-hero--letter-spacing: -0.03em;
+  --text-title: 1.75rem;
+  --text-title--line-height: 1.15;
+  --text-title--font-weight: 900;
+  --text-title--letter-spacing: -0.01em;
+  --text-wordmark: 1.375rem;
+  --text-wordmark--line-height: 1;
+  --text-wordmark--font-weight: 900;
+  --text-wordmark--letter-spacing: -0.01em;
+  --text-section: 1.25rem;
+  --text-section--line-height: 1.25;
+  --text-section--font-weight: 900;
+  --text-number-chip: 1.25rem;
+  --text-number-chip--line-height: 1.2;
+  --text-number-chip--font-weight: 800;
+  --text-number-grams: 1.125rem;
+  --text-number-grams--line-height: 1.2;
+  --text-number-grams--font-weight: 900;
+  --text-item: 1.0625rem;
+  --text-item--line-height: 1.3;
+  --text-item--font-weight: 800;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5;
+  --text-body--font-weight: 600;
+  --text-label: 0.9375rem;
+  --text-label--line-height: 1.3;
+  --text-label--font-weight: 800;
+  --text-support: 0.875rem;
+  --text-support--line-height: 1.5;
+  --text-support--font-weight: 600;
+  --text-micro: 0.8125rem;
+  --text-micro--line-height: 1.3;
+  --text-micro--font-weight: 700;
+
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
+
+  --shadow-card: 0 1px 2px rgb(30 42 34 / 0.05), 0 20px 40px -24px rgb(30 42 34 / 0.25);
+  --shadow-pot: 0 0 0 6px #cfe6d7, 0 18px 30px -16px rgb(31 107 67 / 0.45);
+  --shadow-primary: 0 6px 16px -6px rgb(46 139 87 / 0.6);
+  --shadow-focus: 0 0 0 2px #2e8b57;
+  --shadow-toast: 0 12px 28px -8px rgb(30 42 34 / 0.45);
+  --shadow-modal: 0 30px 60px -20px rgb(15 30 20 / 0.45);
+}
+
+@layer base {
+  body {
+    @apply bg-bg text-ink text-body;
+  }
+
+  :focus-visible {
+    @apply outline-brand outline-2 outline-offset-2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

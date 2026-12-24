@@ -1,0 +1,15 @@
+# Architecture Decision Records
+
+Each file records one architecturally significant decision, in [MADR](https://adr.github.io/madr/) format.
+
+An accepted ADR is immutable. When a decision changes, do not edit the old record: write a new ADR and set the old one's `status` to `superseded by ADR-NNNN`.
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| [0001](0001-prerender-the-site-with-tanstack-start.md) | Prerender the site with TanStack Start | accepted |
+| [0002](0002-separate-the-core-with-ports-and-adapters.md) | Separate the core with ports and adapters | accepted |
+| [0003](0003-keep-user-data-in-local-storage-behind-tanstack-query.md) | Keep user data in Local Storage behind TanStack Query | accepted |
+
+## Adding one
+
+Use the `writing-madrs` skill, number the record next in sequence, and add its row above in the same commit.

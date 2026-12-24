@@ -1,0 +1,139 @@
+/* Colors from the Pote design system, renamed to English. Light theme only. */
+:root {
+  /* Surfaces */
+  --bg: #fbfaf4;
+  --surface: #ffffff;
+  --surface-sunken: #f1f6f2;
+  --line: #e3efe6;
+  --scrim: rgb(30 42 34 / 0.45);
+
+  /* Brand */
+  --brand-tint: #e6f3ea;
+  --brand-ring: #cfe6d7;
+  --brand: #2e8b57;
+  --brand-strong: #1f6b43;
+  --brand-deep: #174f32;
+
+  /* Text */
+  --ink: #1e2a22;
+  --ink-muted: #5f6b62;
+  --ink-brand: #3f6b50;
+
+  /* Macros: only bars, markers, cards and chips */
+  --macro-protein: #e86e55;
+  --macro-protein-tint: #fce9e3;
+  --macro-protein-ink: #8a3b2a;
+  --macro-carb: #e9a92a;
+  --macro-carb-tint: #fdf1d4;
+  --macro-carb-ink: #6b4e00;
+  --macro-fat: #5b93c4;
+  --macro-fat-tint: #e4eef6;
+  --macro-fat-ink: #2e5878;
+  --macro-fiber: #6f9a7e;
+  --macro-fiber-tint: #e3ede5;
+  --macro-fiber-ink: #3f6b50;
+  --macro-marker: rgb(30 42 34 / 0.55);
+
+  /* Feedback */
+  --warning-bg: #fff6de;
+  --warning-ink: #6b4e00;
+  --error: #c8372d;
+  --error-tint: #fdecea;
+  --error-ink: #a3261d;
+  --toast-bg: var(--ink);
+  --toast-ink: var(--surface);
+  --toast-ink-muted: #b7c4bb;
+  --toast-error: #ff8a7a;
+
+  /*
+   * Pantry: only for painting food. Each food points to one swatch; new foods never get a new hex.
+   * x = fill, x-tint = chip and row background, x-ink = text on tint, x-on = text on fill.
+   * The swatch comes from data, so read it in style: { background: "var(--food-rice)" }.
+   * The comment above each swatch is its name in the design system.
+   */
+  /* arroz */
+  --food-rice: #f6efdc;
+  --food-rice-tint: #f2f0ea;
+  --food-rice-ink: #433d2b;
+  --food-rice-on: #433d2b;
+  /* trigo */
+  --food-wheat: #e3c48a;
+  --food-wheat-tint: #f8efde;
+  --food-wheat-ink: #4c3a15;
+  --food-wheat-on: #4c3a15;
+  /* frango */
+  --food-chicken: #ead9b8;
+  --food-chicken-tint: #f5f0e6;
+  --food-chicken-ink: #453c29;
+  --food-chicken-on: #453c29;
+  /* gema */
+  --food-yolk: #f2c230;
+  --food-yolk-tint: #fbefd2;
+  --food-yolk-ink: #4c3b02;
+  --food-yolk-on: #4c3b02;
+  /* carne */
+  --food-beef: #a4523a;
+  --food-beef-tint: #ffebe6;
+  --food-beef-ink: #602c1c;
+  --food-beef-on: #ffffff;
+  /* feijao */
+  --food-bean: #5a3825;
+  --food-bean-tint: #faede6;
+  --food-bean-ink: #4f372a;
+  --food-bean-on: #ffffff;
+  /* lentilha */
+  --food-lentil: #b9824f;
+  --food-lentil-tint: #ffecdd;
+  --food-lentil-ink: #563413;
+  --food-lentil-on: #341b01;
+  /* embutido */
+  --food-sausage: #e0907e;
+  --food-sausage-tint: #ffebe7;
+  --food-sausage-ink: #5d2e24;
+  --food-sausage-on: #3a150d;
+  /* tomate */
+  --food-tomato: #e2483a;
+  --food-tomato-tint: #ffebe8;
+  --food-tomato-ink: #642720;
+  --food-tomato-on: #230705;
+  /* beterraba */
+  --food-beet: #8e2c5c;
+  --food-beet-tint: #feeaf1;
+  --food-beet-ink: #602640;
+  --food-beet-on: #ffffff;
+  /* cenoura */
+  --food-carrot: #ee7a2e;
+  --food-carrot-tint: #feece2;
+  --food-carrot-ink: #612c07;
+  --food-carrot-on: #3a1600;
+  /* abobora */
+  --food-pumpkin: #f2a65a;
+  --food-pumpkin-tint: #ffeddd;
+  --food-pumpkin-ink: #5a3202;
+  --food-pumpkin-on: #5a3202;
+  /* folha */
+  --food-leaf: #2f7a3c;
+  --food-leaf-tint: #e1f7e2;
+  --food-leaf-ink: #184921;
+  --food-leaf-on: #ffffff;
+  /* broto */
+  --food-sprout: #9ccb6b;
+  --food-sprout-tint: #e7f6da;
+  --food-sprout-ink: #2c4609;
+  --food-sprout-on: #2c4609;
+  /* abacate */
+  --food-avocado: #7f9a3a;
+  --food-avocado-tint: #ebf5d9;
+  --food-avocado-ink: #344402;
+  --food-avocado-on: #1c2601;
+  /* peixe */
+  --food-fish: #8fb3c9;
+  --food-fish-tint: #e7f2f9;
+  --food-fish-ink: #2b404d;
+  --food-fish-on: #2b404d;
+  /* leite */
+  --food-milk: #d6e4f1;
+  --food-milk-tint: #ecf1f5;
+  --food-milk-ink: #303f4c;
+  --food-milk-on: #303f4c;
+}

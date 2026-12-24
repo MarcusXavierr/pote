@@ -1,0 +1,50 @@
+import nunitoLatin from "@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2?url"
+import { createRootRoute, HeadContent, Outlet, Scripts, useMatch } from "@tanstack/react-router"
+import { SiteHeader } from "../ui/SiteHeader"
+import appCss from "../ui/styles/app.css?url"
+
+export const Route = createRootRoute({
+  head: () => ({
+    meta: [
+      { charSet: "utf-8" },
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "theme-color", content: "#fbfaf4" },
+      { title: "Pote" },
+    ],
+    links: [
+      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+      {
+        rel: "preload",
+        as: "font",
+        type: "font/woff2",
+        href: nunitoLatin,
+        crossOrigin: "anonymous",
+      },
+      { rel: "stylesheet", href: appCss },
+    ],
+  }),
+  component: RootDocument,
+})
+
+function RootDocument() {
+  // 404.html is served on any URL, and the router cannot hydrate a page built for another URL.
+  // It is only text and a link, so it never starts the app.
+  const isUnknownUrl = useMatch({ from: "/$", shouldThrow: false }) !== undefined
+
+  return (
+    <html lang="pt-BR">
+      <head>
+        <HeadContent />
+      </head>
+      <body>
+        <div className="mx-auto flex max-w-[1140px] flex-col gap-8 px-4 pt-4 pb-18 sm:px-6 sm:pt-7">
+          <SiteHeader />
+          <main>
+            <Outlet />
+          </main>
+        </div>
+        {isUnknownUrl ? null : <Scripts />}
+      </body>
+    </html>
+  )
+}

@@ -1,0 +1,10 @@
+node_modules
+dist
+.tanstack
+test-results
+playwright-report
+*.log
+.env*
+.terraform/
+*.tfstate*
+.DS_Store
