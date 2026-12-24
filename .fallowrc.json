@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "ignorePatterns": ["infra/**", "src/routeTree.gen.ts"],
+  "ignoreExportsUsedInFile": { "type": true, "interface": true },
+  "health": {
+    "maxCognitive": 15
+  },
+  "rules": {
+    "thin-wrapper": "error",
+    "prop-drilling": "error",
+    "constant-parameters": "warn",
+    "require-suppression-reason": "error",
+    "complexity-cyclomatic": "off",
+    "complexity-crap": "off"
+  },
+  "mutation": {
+    "include": ["src/core/**"],
+    "minScore": 100,
+    "minCoverage": 100
+  },
+  "ignoreDependencies": ["motion"]
+}

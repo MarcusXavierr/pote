@@ -8,14 +8,17 @@ const directory = process.argv[2] ?? join(import.meta.dirname, "../messages")
 
 const catalogs = settings.locales.map((locale) => {
   const file = `${locale}.json`
-  const { $schema: _, ...messages } = JSON.parse(readFileSync(join(directory, file), "utf8"))
-  return { file, messages: messages as Record<string, unknown> }
+  const content: unknown = JSON.parse(readFileSync(join(directory, file), "utf8"))
+  if (typeof content !== "object" || content === null) throw new Error(`${file} is not an object`)
+  const messages = new Map<string, unknown>(Object.entries(content))
+  messages.delete("$schema")
+  return { file, messages }
 })
-const names = new Set(catalogs.flatMap(({ messages }) => Object.keys(messages)))
+const names = new Set(catalogs.flatMap(({ messages }) => [...messages.keys()]))
 
 for (const { file, messages } of catalogs) {
   for (const name of names) {
-    const text = messages[name]
+    const text = messages.get(name)
     // A list holds plural variants. Paraglide reads a nested object as messages with other names.
     const isMissing = typeof text !== "string" && !Array.isArray(text)
     const isEmpty = typeof text === "string" && text.trim() === ""
