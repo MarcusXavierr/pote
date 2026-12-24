@@ -7,7 +7,7 @@
     "dev": "vite dev",
     "build": "vite build",
     "serve": "node tools/serve-dist.ts",
-    "verify": "npm run check && npm test && npm run mutation && npm run test:e2e",
+    "verify": "npm run check && npm test && npm run mutation:all && npm run test:e2e",
     "check": "npm run lint && npm run fmt:check && npm run typecheck && npm run design",
     "lint": "oxlint || (cat tools/lint/how-to-fix.md && exit 1)",
     "design": "(fallow dead-code --quiet && fallow dupes --quiet --fail-on-issues && fallow health --complexity --quiet) || (cat tools/lint/how-to-fix.md && exit 1)",
@@ -16,7 +16,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test \"src/**/*.test.ts\"",
     "test:e2e": "playwright test",
-    "mutation": "fallow mutation --changed-since origin/main --allow-dirty --quiet"
+    "mutation": "fallow mutation --changed-since origin/main --allow-dirty --quiet",
+    "mutation:all": "fallow mutation --all --allow-dirty --quiet"
   },
   "dependencies": {
     "@fontsource-variable/nunito": "^5.3.1",
