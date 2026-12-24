@@ -9,6 +9,7 @@ Node version is in `.nvmrc`. Use npm.
 | Command            | What it does                                                                              |
 | ------------------ | ----------------------------------------------------------------------------------------- |
 | `npm run dev`      | Dev server on port 3000                                                                   |
+| `npm run verify`   | Every gate in one go: check, unit tests, mutation and Playwright. Run it before a PR      |
 | `npm run check`    | Oxlint, Oxfmt check, TypeScript and Fallow (dead code, duplication, complexity)           |
 | `npm run mutation` | Breaks the lines you changed in `src/core`, one at a time, and fails when no test notices |
 | `npm run fmt`      | Format the code                                                                           |
