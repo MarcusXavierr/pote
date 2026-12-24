@@ -3,5 +3,5 @@
   "printWidth": 100,
   "semi": false,
   "trailingComma": "es5",
-  "ignorePatterns": ["docs/**", "infra/**", "src/routeTree.gen.ts"]
+  "ignorePatterns": ["docs/**", "infra/**", "src/routeTree.gen.ts", "src/adapters/foods.json"]
 }
