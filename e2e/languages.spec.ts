@@ -1,12 +1,15 @@
-import { expect, type Locator, type Page, test } from "@playwright/test"
+import { expect, type Page, test } from "@playwright/test"
 import {
   collectBrowserErrors,
   countDocumentLoads,
   expectScreen,
+  getBox,
   getMenu,
   getMenuLink,
+  isMobile,
   type Locale,
   LOCALES,
+  openMenu,
   SCREEN_NAMES,
   SCREENS,
 } from "./screens"
@@ -27,12 +30,6 @@ const getAlternates = (page: Page) =>
       links.map((link) => [link.getAttribute("hreflang"), link.getAttribute("href")])
     )
 
-async function getBox(locator: Locator) {
-  const box = await locator.boundingBox()
-  if (!box) throw new Error("the element is not on the screen")
-  return box
-}
-
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false })
 
@@ -52,6 +49,7 @@ test.describe("without JavaScript", () => {
           description
         )
 
+        await openMenu(page)
         for (const target of SCREEN_NAMES) {
           await expect(getMenuLink(page, locale, target)).toHaveAttribute(
             "href",
@@ -87,6 +85,7 @@ test.describe("without JavaScript", () => {
       page,
     }) => {
       await page.goto(SCREENS[from][screen].path)
+      await openMenu(page)
       await getLanguageLink(page, to).click()
       await expect(page).toHaveURL(SCREENS[to][screen].path)
       await expectScreen(page, to, screen)
@@ -95,6 +94,7 @@ test.describe("without JavaScript", () => {
 
   test("the switch leaves the query string out", async ({ page }) => {
     await page.goto("/?marmita=abc123")
+    await openMenu(page)
     await expect(getLanguageLink(page, "en")).toHaveAttribute("href", "/en")
   })
 })
@@ -106,6 +106,7 @@ for (const from of LOCALES) {
     test(`switching ${SCREENS[from][screen].path} to ${to} and going Back`, async ({ page }) => {
       const errors = collectBrowserErrors(page)
       await page.goto(SCREENS[from][screen].path, { waitUntil: "networkidle" })
+      await openMenu(page)
       await getLanguageLink(page, to).click()
       await expect(page).toHaveURL(SCREENS[to][screen].path)
       await expectScreen(page, to, screen)
@@ -136,6 +137,7 @@ for (const { url, to, target, screen } of [
 ] as const) {
   test(`the switch takes ${url} to ${target}`, async ({ page }) => {
     await page.goto(url, { waitUntil: "networkidle" })
+    await openMenu(page)
     await expect(getLanguageLink(page, to)).toHaveAttribute("href", target)
     await getLanguageLink(page, to).click()
     await expect(page).toHaveURL(target)
@@ -153,9 +155,11 @@ for (const { url, opened } of [
     const documentLoads = countDocumentLoads(page)
 
     await page.goto(url, { waitUntil: "networkidle" })
+    await openMenu(page)
     await getMenuLink(page, "en", opened).click()
     await expect(page).toHaveURL(url)
     await expectScreen(page, "en", opened)
+    await openMenu(page)
     await expect(getLanguageLink(page, "pt-BR")).toHaveAttribute(
       "href",
       SCREENS["pt-BR"][opened].path
@@ -165,12 +169,14 @@ for (const { url, opened } of [
       await getMenuLink(page, "en", screen).click()
       await expect(page).toHaveURL(SCREENS.en[screen].path)
       await expectScreen(page, "en", screen)
+      await openMenu(page)
       await expect(getLanguageLink(page, "pt-BR")).toHaveAttribute(
         "href",
         SCREENS["pt-BR"][screen].path
       )
     }
 
+    // On mobile the menu is still open here, and Back closes it.
     await page.goBack()
     await expect(page).toHaveURL(SCREENS.en.goals.path)
     await expectScreen(page, "en", "goals")
@@ -182,8 +188,11 @@ for (const { url, opened } of [
 test("clicking the current language keeps the page and the language", async ({ page }) => {
   const errors = collectBrowserErrors(page)
   await page.goto("/en/goals", { waitUntil: "networkidle" })
+  await openMenu(page)
   await getMenuLink(page, "en", "builder").click()
   await expect(page).toHaveURL("/en")
+  await expectScreen(page, "en", "builder")
+  await openMenu(page)
 
   // The browser replaces the history entry, because the link points to the page it is on.
   const reload = page.waitForEvent("load")
@@ -200,6 +209,7 @@ test("clicking the current language keeps the page and the language", async ({ p
 
 test("the switch works from the keyboard", async ({ page }) => {
   await page.goto("/metas", { waitUntil: "networkidle" })
+  await openMenu(page)
   await getLanguageLink(page, "en").focus()
   await page.keyboard.press("Enter")
   await expect(page).toHaveURL("/en/goals")
@@ -226,6 +236,7 @@ for (const url of ["/nao/existe", "/en/nada", "/en/goals/extra"]) {
       "href",
       "/en"
     )
+    await openMenu(page)
     for (const locale of LOCALES) {
       const link = getLanguageLink(page, locale)
       await expect(link).toHaveAttribute("href", SCREENS[locale].builder.path)
@@ -242,25 +253,25 @@ test("the English link of the 404 opens the English builder", async ({ page }) =
   await expectScreen(page, "en", "builder")
 })
 
-test("the switch is easy to touch and sits where the layout puts it", async ({
-  page,
-}, testInfo) => {
+test("the switch is easy to touch and sits where the layout puts it", async ({ page }) => {
   await page.goto("/metas")
+  await openMenu(page)
   for (const locale of LOCALES) {
     const { height } = await getBox(getLanguageLink(page, locale))
     expect(height).toBeGreaterThanOrEqual(44)
   }
 
   const languageSwitch = await getBox(page.getByRole("navigation", { name: "Idioma" }))
+  if (isMobile(page.viewportSize())) {
+    const lastPage = await getBox(getMenuLink(page, "pt-BR", "goals"))
+    expect(languageSwitch.y).toBeGreaterThanOrEqual(lastPage.y + lastPage.height)
+    return
+  }
+
   const menu = await getBox(getMenu(page, "pt-BR"))
   const logo = await getBox(page.getByRole("link", { name: "pote." }))
   const shareRow = (a: typeof menu, b: typeof menu) => a.y < b.y + b.height && b.y < a.y + a.height
-
   expect(shareRow(languageSwitch, logo)).toBe(true)
-  if (testInfo.project.name === "mobile") {
-    expect(languageSwitch.y + languageSwitch.height).toBeLessThanOrEqual(menu.y)
-  } else {
-    expect(shareRow(languageSwitch, menu)).toBe(true)
-    expect(languageSwitch.x).toBeGreaterThanOrEqual(menu.x + menu.width)
-  }
+  expect(shareRow(languageSwitch, menu)).toBe(true)
+  expect(languageSwitch.x).toBeGreaterThanOrEqual(menu.x + menu.width)
 })

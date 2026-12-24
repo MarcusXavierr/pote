@@ -3,6 +3,7 @@ dist
 .tanstack
 test-results
 playwright-report
+.ui-review
 *.log
 .env*
 .terraform/

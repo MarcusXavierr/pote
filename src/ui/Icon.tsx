@@ -1,0 +1,33 @@
+const PATHS = {
+  close: "M6 6l12 12M18 6L6 18",
+  check: "M5 12.5l4.5 4.5L19 7",
+  "chevron-down": "M6 9l6 6 6-6",
+  search: "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-3.5-3.5",
+  alert: "M12 7v6M12 17h.01",
+  plus: "M12 5v14M5 12h14",
+  save: "M6 3h10l3 3v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM8 3v5h7V3M8 21v-7h8v7",
+}
+
+export type IconName = keyof typeof PATHS
+
+type IconProps = { name: IconName; size?: number; className?: string }
+
+/** Decorative: screen readers skip it, so whatever holds it needs its own text or label. */
+export function Icon({ name, size = 18, className }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d={PATHS[name]} />
+    </svg>
+  )
+}

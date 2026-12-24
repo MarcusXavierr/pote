@@ -54,6 +54,33 @@ Write the plan in plan mode. Steps 1 and 2 come before it, because plan mode is 
 
 Pass the whole brief. The plan starts with the folder and the branch where the work happens. The branch already exists, so the plan has no step to create it.
 
+### Last task of the plan: design review
+
+Add it when the issue changes anything the person sees. Skip it when it does not, such as an issue that only touches `src/core`, and say so in the plan.
+
+It is the last task before the Finish Line, not a step inside it, so its fixes go through `verify`, the reviews and the feature commit. Whoever runs the plan does not read this file, so copy the task whole and fill in the placeholders:
+
+````markdown
+### Design review
+
+Run `flagrare:ui-review` on `<routes and states this issue changed>`, with `npm run dev` on port 3000, on mobile and desktop sizes, in Portuguese and English. It must follow these rules, which win over the skill:
+
+- **Design system:** `docs/design/Pote - Claude.pdf`. Compare every visual group with it: principles, voice, tokens, type, spacing and components. Its token names are in Portuguese; the English ones are in `src/ui/styles`. It is one very tall page, so read the text with `pdftotext -layout` and look at the components in slices:
+
+  ```bash
+  mkdir -p /tmp/pote-design
+  for y in $(seq 0 1500 21000); do
+    pdftoppm -r 96 -png -singlefile -x 0 -y "$y" -W 1100 -H 1500 "docs/design/Pote - Claude.pdf" "/tmp/pote-design/$(printf %05d "$y")"
+  done
+  ```
+
+- **Screens:** `docs/design/Montador de marmitas - pote. (H).pdf` shows each screen assembled, on desktop and then on mobile: the builder on pages 1 and 2, the save dialog on 3 and 4, Minhas marmitas on 5 and 6, Metas on 7 and 8. Pages 9 and 10 are the logo and the app icon. Compare the layout and hierarchy with the pages of this issue's screens, rendered with `pdftoppm -r 96 -png`. A part of the screen that belongs to another issue is not a finding.
+- **When they disagree,** the issue wins, then `AGENTS.md`, then the PDFs. A decision written in the issue is not a finding.
+- **Browser:** never close or restart the user's Chrome, even if the skill says to. Use the harness's own browser, or start a separate Chrome with `--user-data-dir="$(mktemp -d)"`. Do not stop to ask whether the user can see it.
+- **Fixes:** apply only what is inside this issue's screens, with the existing tokens and components. Never edit the PDFs or invent a token. If the design system has no pattern for something, leave it for triage.
+- **Final report:** list what was applied and what was left for triage, with the reason. `.ui-review/` is ignored by Git and never committed.
+````
+
 ## 4. Finish Line: `plan-finish-line`
 
 Load it before writing the end of the plan. Its section is the last one, with this Basic Package:

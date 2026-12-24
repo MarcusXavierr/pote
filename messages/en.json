@@ -1,10 +1,12 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "menu_label": "Main",
+  "menu_fallback": "Menu",
   "nav_builder": "Build",
   "nav_lunchboxes": "My lunchboxes",
   "nav_goals": "Goals",
   "language_switch_label": "Language",
+  "toast_close": "Close",
   "builder_meta_title": "Pote · Build your lunchbox and see the calories",
   "builder_meta_description": "Build your lunchbox by picking foods and grams, and see calories, protein, carbs, fat and fiber.",
   "builder_title": "Your pot today",

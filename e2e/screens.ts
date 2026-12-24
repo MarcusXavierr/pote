@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 
 export const LOCALES = ["pt-BR", "en"] as const
 export type Locale = (typeof LOCALES)[number]
@@ -84,10 +84,32 @@ export const getMenu = (page: Page, locale: Locale) =>
 export const getMenuLink = (page: Page, locale: Locale, screen: ScreenName) =>
   getMenu(page, locale).getByRole("link", { name: SCREENS[locale][screen].link, exact: true })
 
+export const getMenuButton = (page: Page) => page.getByRole("banner").getByRole("button")
+
+/** Whether the menu button replaces the tabs at this size. */
+export const isMobile = (viewport: { width: number } | null) => (viewport?.width ?? 1280) < 640
+
+/** Opens the mobile menu. Does nothing on desktop, where the tabs are always visible. */
+export async function openMenu(page: Page) {
+  if (isMobile(page.viewportSize())) await getMenuButton(page).click()
+}
+
+export async function getBox(locator: Locator) {
+  const box = await locator.boundingBox()
+  if (!box) throw new Error("the element is not on the screen")
+  return box
+}
+
+/** Checks the page that is open. On mobile it also checks that the menu is closed. */
 export async function expectScreen(page: Page, locale: Locale, screen: ScreenName) {
   const { link, heading, title } = SCREENS[locale][screen]
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading)
-  await expect(getMenu(page, locale).locator('[aria-current="page"]')).toHaveText(link)
+  if (isMobile(page.viewportSize())) {
+    await expect(getMenuButton(page)).toHaveText(link)
+    await expect(getMenu(page, locale)).toBeHidden()
+  } else {
+    await expect(getMenu(page, locale).locator('[aria-current="page"]')).toHaveText(link)
+  }
   await expect(page).toHaveTitle(title)
   await expect(page.locator("html")).toHaveAttribute("lang", locale)
 }
