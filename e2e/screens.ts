@@ -94,7 +94,12 @@ export async function expectScreen(page: Page, locale: Locale, screen: ScreenNam
 
 export function collectBrowserErrors(page: Page) {
   const errors: string[] = []
-  page.on("pageerror", (error) => errors.push(error.message))
+  page.on("pageerror", (error) => {
+    // A click during a page transition cuts it short. The browser reports that as an error, the
+    // router does not catch it, and the right page still opens.
+    if (error.message.startsWith("Transition was skipped")) return
+    errors.push(error.message)
+  })
   return errors
 }
 
