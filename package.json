@@ -8,7 +8,7 @@
     "build": "vite build",
     "serve": "node tools/serve-dist.ts",
     "messages": "node tools/compile-messages.ts",
-    "verify": "npm run check && npm test && npm run mutation:all && npm run test:e2e",
+    "verify": "npm run check && npm test && npm run mutation:all && npm run test:components && npm run test:e2e",
     "check": "npm run lint && npm run fmt:check && npm run check:messages && npm run typecheck && npm run design",
     "check:messages": "node tools/check-messages.ts",
     "prelint": "npm run messages",
@@ -20,6 +20,8 @@
     "typecheck": "tsc --noEmit",
     "pretest": "npm run messages",
     "test": "node --test \"src/**/*.test.ts\"",
+    "pretest:components": "npm run messages",
+    "test:components": "vitest run",
     "test:e2e": "playwright test",
     "mutation": "fallow mutation --changed-since origin/main --allow-dirty --quiet",
     "mutation:all": "fallow mutation --all --allow-dirty --quiet"
@@ -44,13 +46,17 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "@vitest/browser-playwright": "^5.1.2",
+    "axe-core": "^4.14.1",
     "fallow": "^3.58.0",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
     "oxlint-tsgolint": "^7.0.2009",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
-    "vite": "^8.4.5"
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2",
+    "vitest-browser-react": "^2.3.0"
   },
   "engines": {
     "node": ">=26"

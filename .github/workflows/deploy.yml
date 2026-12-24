@@ -25,6 +25,7 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npx playwright install --with-deps chromium
+      - run: npm run test:components
       # Also builds dist/client, so what gets deployed is what was tested.
       - run: npm run test:e2e
 

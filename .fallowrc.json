@@ -1,6 +1,5 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
-  "entry": ["e2e/components/main.tsx"],
   "ignorePatterns": ["infra/**", "src/routeTree.gen.ts"],
   "ignoreExportsUsedInFile": { "type": true, "interface": true },
   "health": {
@@ -15,6 +14,7 @@
     "complexity-crap": "off"
   },
   "mutation": {
+    "runner": "node-test",
     "include": ["src/core/**"],
     "minScore": 100,
     "minCoverage": 100

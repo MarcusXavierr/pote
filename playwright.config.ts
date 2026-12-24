@@ -12,16 +12,9 @@ export default defineConfig({
     { name: "desktop", use: devices["Desktop Chrome"] },
     { name: "mobile", use: devices["Pixel 7"] },
   ],
-  webServer: [
-    {
-      command: "npm run build && npm run serve",
-      url: baseURL,
-      reuseExistingServer: false,
-    },
-    {
-      command: "npx vite --config e2e/components/vite.config.ts",
-      url: "http://localhost:4174/e2e/components/index.html",
-      reuseExistingServer: false,
-    },
-  ],
+  webServer: {
+    command: "npm run build && npm run serve",
+    url: baseURL,
+    reuseExistingServer: false,
+  },
 })

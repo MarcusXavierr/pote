@@ -3,6 +3,7 @@ dist
 .tanstack
 test-results
 playwright-report
+.vitest
 .ui-review
 *.log
 .env*

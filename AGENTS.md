@@ -6,18 +6,19 @@ Pote is a lunchbox (marmita) builder: pick foods and grams, see calories, protei
 
 Node version is in `.nvmrc`. Use npm.
 
-| Command                  | What it does                                                                                                                                                         |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`            | Dev server on port 3000                                                                                                                                              |
-| `npm run verify`         | Every gate in one go: check, unit tests, full mutation and Playwright. Run it before a PR                                                                            |
-| `npm run check`          | Oxlint, Oxfmt check, missing translations, TypeScript and Fallow (dead code, duplication, complexity)                                                                |
-| `npm run mutation`       | Breaks the lines you changed in `src/core`, one at a time, and fails when no test notices                                                                            |
-| `npm run mutation:all`   | The same for all of `src/core`, so it also catches a test that got weaker or was deleted                                                                             |
-| `npm run fmt`            | Format the code                                                                                                                                                      |
-| `npm run messages`       | Generate `src/paraglide` from `messages/*.json`; `check`, `test`, `dev` and `build` already do it                                                                    |
-| `npm run check:messages` | Fail when a text is missing or empty in one language; part of `check`                                                                                                |
-| `npm test`               | Unit tests, `src/**/*.test.ts`, on `node --test`                                                                                                                     |
-| `npm run test:e2e`       | Builds the site and runs Playwright against the static files, on desktop and mobile sizes. Shared components are tested on `e2e/components`, a page that never ships |
+| Command                   | What it does                                                                                                                                                      |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`             | Dev server on port 3000                                                                                                                                           |
+| `npm run verify`          | Every gate in one go: check, unit tests, full mutation, component tests and Playwright. Run it before a PR                                                        |
+| `npm run check`           | Oxlint, Oxfmt check, missing translations, TypeScript and Fallow (dead code, duplication, complexity)                                                             |
+| `npm run mutation`        | Breaks the lines you changed in `src/core`, one at a time, and fails when no test notices                                                                         |
+| `npm run mutation:all`    | The same for all of `src/core`, so it also catches a test that got weaker or was deleted                                                                          |
+| `npm run fmt`             | Format the code                                                                                                                                                   |
+| `npm run messages`        | Generate `src/paraglide` from `messages/*.json`; `check`, `test`, `test:components`, `dev` and `build` already do it                                              |
+| `npm run check:messages`  | Fail when a text is missing or empty in one language; part of `check`                                                                                             |
+| `npm test`                | Unit tests, `src/**/*.test.ts`, on `node --test`                                                                                                                  |
+| `npm run test:components` | Component tests, `src/**/*.test.tsx`, on Vitest in Chromium, on desktop and mobile sizes, without building the site. Needs `npx playwright install chromium` once |
+| `npm run test:e2e`        | Builds the site and runs Playwright against the static files, on desktop and mobile sizes                                                                         |
 
 `src/routeTree.gen.ts` is generated by `dev` and `build`, and `src/paraglide` by Paraglide. Never edit them.
 
@@ -61,6 +62,16 @@ Code, comments, tokens, tests, docs, commits and pull requests are in English. T
 Create a port only for something that leaves the app, such as saved data or the food catalog.
 
 Pages are prerendered at build time. Never read `localStorage` or `window` while rendering; read user data with `useQuery`, whose query function runs only in the browser, and never prefetch it in a route loader. An id that exists only in the user's browser goes in the query string, never in the path.
+
+## Tests
+
+| What it checks                                                                                                                                                         | Where it goes                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| A rule in `src/core`                                                                                                                                                   | `*.test.ts` next to it, on `node --test`       |
+| The states and variations of a component                                                                                                                               | `*.test.tsx` next to it, on Vitest in Chromium |
+| What needs the built site: the HTML without JavaScript, URLs and Back, the header with its mobile menu, the 404, and the main path of each screen from start to finish | `e2e`, on Playwright                           |
+
+Most interface tests go in Vitest. Before adding one to Playwright, name what it needs from the built site. Each component test renders only what it needs, and checks touch height and contrast with `src/ui/testing.ts`.
 
 ## Design
 
