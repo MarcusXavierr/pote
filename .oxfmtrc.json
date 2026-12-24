@@ -3,5 +3,11 @@
   "printWidth": 100,
   "semi": false,
   "trailingComma": "es5",
-  "ignorePatterns": ["docs/**", "infra/**", "src/routeTree.gen.ts", "src/adapters/foods.json"]
+  "ignorePatterns": [
+    "docs/**",
+    "infra/**",
+    "src/routeTree.gen.ts",
+    "src/paraglide/**",
+    "src/adapters/foods.json"
+  ]
 }

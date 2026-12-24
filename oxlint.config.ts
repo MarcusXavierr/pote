@@ -37,6 +37,7 @@ const OUTSIDE_CORE = [
   ...layer("adapters"),
   ...layer("ui"),
   ...layer("routes"),
+  ...layer("paraglide"),
 ]
 
 // Layer boundaries from ADR-0002. When several overrides match a file, the last one wins.
@@ -100,7 +101,7 @@ export default defineConfig({
       })),
     ],
   },
-  ignorePatterns: ["dist", "src/routeTree.gen.ts"],
+  ignorePatterns: ["dist", "src/routeTree.gen.ts", "src/paraglide"],
   overrides: [
     {
       files: ["src/core/**"],
@@ -138,7 +139,13 @@ export default defineConfig({
       files: ["src/adapters/**"],
       rules: {
         ...forbid(
-          [...FRAMEWORKS, ...COMPOSITION_ROOT, ...layer("ui"), ...layer("routes")],
+          [
+            ...FRAMEWORKS,
+            ...COMPOSITION_ROOT,
+            ...layer("ui"),
+            ...layer("routes"),
+            ...layer("paraglide"),
+          ],
           "adapters import only core (ADR-0002)."
         ),
         // JSON from outside gets its type here.

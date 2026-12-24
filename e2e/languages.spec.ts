@@ -1,0 +1,266 @@
+import { expect, type Locator, type Page, test } from "@playwright/test"
+import {
+  collectBrowserErrors,
+  countDocumentLoads,
+  expectScreen,
+  getMenu,
+  getMenuLink,
+  type Locale,
+  LOCALES,
+  SCREEN_NAMES,
+  SCREENS,
+} from "./screens"
+
+const SITE = "https://pote.prinplup.dev"
+const LANGUAGES: Record<Locale, { name: string; short: string; other: Locale }> = {
+  "pt-BR": { name: "Português", short: "PT", other: "en" },
+  en: { name: "English", short: "EN", other: "pt-BR" },
+}
+
+const getLanguageLink = (page: Page, locale: Locale) =>
+  page.getByRole("link", { name: LANGUAGES[locale].name, exact: true })
+
+const getAlternates = (page: Page) =>
+  page
+    .locator('link[rel="alternate"]')
+    .evaluateAll((links) =>
+      links.map((link) => [link.getAttribute("hreflang"), link.getAttribute("href")])
+    )
+
+async function getBox(locator: Locator) {
+  const box = await locator.boundingBox()
+  if (!box) throw new Error("the element is not on the screen")
+  return box
+}
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false })
+
+  for (const locale of LOCALES) {
+    for (const screen of SCREEN_NAMES) {
+      const { path, intro, description } = SCREENS[locale][screen]
+
+      test(`${path} arrives in ${locale}, with its menu, alternates and switch`, async ({
+        page,
+      }) => {
+        const response = await page.goto(path)
+        expect(response?.status()).toBe(200)
+        await expectScreen(page, locale, screen)
+        await expect(page.getByText(intro, { exact: true })).toBeVisible()
+        await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+          "content",
+          description
+        )
+
+        for (const target of SCREEN_NAMES) {
+          await expect(getMenuLink(page, locale, target)).toHaveAttribute(
+            "href",
+            SCREENS[locale][target].path
+          )
+        }
+
+        expect(await getAlternates(page)).toEqual([
+          ["pt-BR", SITE + SCREENS["pt-BR"][screen].path],
+          ["en", SITE + SCREENS.en[screen].path],
+          ["x-default", SITE + SCREENS["pt-BR"][screen].path],
+        ])
+
+        for (const language of LOCALES) {
+          const link = getLanguageLink(page, language)
+          await expect(link).toHaveText(LANGUAGES[language].short)
+          await expect(link).toHaveAttribute("lang", language)
+          await expect(link).toHaveAttribute("href", SCREENS[language][screen].path)
+        }
+        await expect(getLanguageLink(page, locale)).toHaveAttribute("aria-current", "true")
+        await expect(getLanguageLink(page, LANGUAGES[locale].other)).not.toHaveAttribute(
+          "aria-current"
+        )
+      })
+    }
+  }
+
+  for (const { from, to, screen } of [
+    { from: "pt-BR", to: "en", screen: "goals" },
+    { from: "en", to: "pt-BR", screen: "lunchboxes" },
+  ] as const) {
+    test(`the switch on ${SCREENS[from][screen].path} opens the same page in ${to}`, async ({
+      page,
+    }) => {
+      await page.goto(SCREENS[from][screen].path)
+      await getLanguageLink(page, to).click()
+      await expect(page).toHaveURL(SCREENS[to][screen].path)
+      await expectScreen(page, to, screen)
+    })
+  }
+
+  test("the switch leaves the query string out", async ({ page }) => {
+    await page.goto("/?marmita=abc123")
+    await expect(getLanguageLink(page, "en")).toHaveAttribute("href", "/en")
+  })
+})
+
+for (const from of LOCALES) {
+  for (const screen of SCREEN_NAMES) {
+    const to = LANGUAGES[from].other
+
+    test(`switching ${SCREENS[from][screen].path} to ${to} and going Back`, async ({ page }) => {
+      const errors = collectBrowserErrors(page)
+      await page.goto(SCREENS[from][screen].path, { waitUntil: "networkidle" })
+      await getLanguageLink(page, to).click()
+      await expect(page).toHaveURL(SCREENS[to][screen].path)
+      await expectScreen(page, to, screen)
+
+      await page.goBack()
+      await expect(page).toHaveURL(SCREENS[from][screen].path)
+      await expectScreen(page, from, screen)
+      expect(errors).toEqual([])
+    })
+  }
+}
+
+for (const { url, to, target, screen } of [
+  { url: "/?marmita=abc123", to: "en", target: "/en?marmita=abc123", screen: "builder" },
+  // The router would turn this id into a number and the repeated key into JSON.
+  {
+    url: "/?marmita=12345e67&tag=a&tag=b",
+    to: "en",
+    target: "/en?marmita=12345e67&tag=a&tag=b",
+    screen: "builder",
+  },
+  {
+    url: "/en/goals?marmita=abc123",
+    to: "pt-BR",
+    target: "/metas?marmita=abc123",
+    screen: "goals",
+  },
+] as const) {
+  test(`the switch takes ${url} to ${target}`, async ({ page }) => {
+    await page.goto(url, { waitUntil: "networkidle" })
+    await expect(getLanguageLink(page, to)).toHaveAttribute("href", target)
+    await getLanguageLink(page, to).click()
+    await expect(page).toHaveURL(target)
+    await expectScreen(page, to, screen)
+  })
+}
+
+for (const { url, opened } of [
+  { url: "/en", opened: "builder" },
+  { url: "/en/", opened: "builder" },
+  { url: "/en/goals/", opened: "goals" },
+] as const) {
+  test(`the English menu from ${url} never reloads the page`, async ({ page }) => {
+    const errors = collectBrowserErrors(page)
+    const documentLoads = countDocumentLoads(page)
+
+    await page.goto(url, { waitUntil: "networkidle" })
+    await getMenuLink(page, "en", opened).click()
+    await expect(page).toHaveURL(url)
+    await expectScreen(page, "en", opened)
+    await expect(getLanguageLink(page, "pt-BR")).toHaveAttribute(
+      "href",
+      SCREENS["pt-BR"][opened].path
+    )
+
+    for (const screen of ["lunchboxes", "goals", "builder"] as const) {
+      await getMenuLink(page, "en", screen).click()
+      await expect(page).toHaveURL(SCREENS.en[screen].path)
+      await expectScreen(page, "en", screen)
+      await expect(getLanguageLink(page, "pt-BR")).toHaveAttribute(
+        "href",
+        SCREENS["pt-BR"][screen].path
+      )
+    }
+
+    await page.goBack()
+    await expect(page).toHaveURL(SCREENS.en.goals.path)
+    await expectScreen(page, "en", "goals")
+    expect(documentLoads.count).toBe(1)
+    expect(errors).toEqual([])
+  })
+}
+
+test("clicking the current language keeps the page and the language", async ({ page }) => {
+  const errors = collectBrowserErrors(page)
+  await page.goto("/en/goals", { waitUntil: "networkidle" })
+  await getMenuLink(page, "en", "builder").click()
+  await expect(page).toHaveURL("/en")
+
+  // The browser replaces the history entry, because the link points to the page it is on.
+  const reload = page.waitForEvent("load")
+  await getLanguageLink(page, "en").click()
+  await reload
+  await expect(page).toHaveURL("/en")
+  await expectScreen(page, "en", "builder")
+
+  await page.goBack()
+  await expect(page).toHaveURL("/en/goals")
+  await expectScreen(page, "en", "goals")
+  expect(errors).toEqual([])
+})
+
+test("the switch works from the keyboard", async ({ page }) => {
+  await page.goto("/metas", { waitUntil: "networkidle" })
+  await getLanguageLink(page, "en").focus()
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL("/en/goals")
+  await expectScreen(page, "en", "goals")
+})
+
+for (const url of ["/nao/existe", "/en/nada", "/en/goals/extra"]) {
+  test(`${url} answers 404 in both languages`, async ({ page }) => {
+    const response = await page.goto(url)
+    expect(response?.status()).toBe(404)
+    await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR")
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex")
+    await expect(page).toHaveTitle("Página não encontrada / Page not found · Pote")
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Página não encontrada")
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText("Page not found")
+    await expect(page.locator('section[lang="pt-BR"]')).toContainText("Esse endereço não existe.")
+    await expect(page.locator('section[lang="en"]')).toContainText("This address doesn't exist.")
+
+    await expect(page.getByRole("link", { name: "Montar uma marmita" })).toHaveAttribute(
+      "href",
+      "/"
+    )
+    await expect(page.getByRole("link", { name: "Build a lunchbox" })).toHaveAttribute(
+      "href",
+      "/en"
+    )
+    for (const locale of LOCALES) {
+      const link = getLanguageLink(page, locale)
+      await expect(link).toHaveAttribute("href", SCREENS[locale].builder.path)
+      await expect(link).not.toHaveAttribute("aria-current")
+    }
+    expect(await getAlternates(page)).toEqual([])
+  })
+}
+
+test("the English link of the 404 opens the English builder", async ({ page }) => {
+  await page.goto("/en/nada")
+  await page.getByRole("link", { name: "Build a lunchbox" }).click()
+  await expect(page).toHaveURL("/en")
+  await expectScreen(page, "en", "builder")
+})
+
+test("the switch is easy to touch and sits where the layout puts it", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/metas")
+  for (const locale of LOCALES) {
+    const { height } = await getBox(getLanguageLink(page, locale))
+    expect(height).toBeGreaterThanOrEqual(44)
+  }
+
+  const languageSwitch = await getBox(page.getByRole("navigation", { name: "Idioma" }))
+  const menu = await getBox(getMenu(page, "pt-BR"))
+  const logo = await getBox(page.getByRole("link", { name: "pote." }))
+  const shareRow = (a: typeof menu, b: typeof menu) => a.y < b.y + b.height && b.y < a.y + a.height
+
+  expect(shareRow(languageSwitch, logo)).toBe(true)
+  if (testInfo.project.name === "mobile") {
+    expect(languageSwitch.y + languageSwitch.height).toBeLessThanOrEqual(menu.y)
+  } else {
+    expect(shareRow(languageSwitch, menu)).toBe(true)
+    expect(languageSwitch.x).toBeGreaterThanOrEqual(menu.x + menu.width)
+  }
+})

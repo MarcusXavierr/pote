@@ -8,3 +8,5 @@ playwright-report
 .terraform/
 *.tfstate*
 .DS_Store
+src/paraglide
+project.inlang/cache
