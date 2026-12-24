@@ -9,6 +9,8 @@ An accepted ADR is immutable. When a decision changes, do not edit the old recor
 | [0001](0001-prerender-the-site-with-tanstack-start.md) | Prerender the site with TanStack Start | accepted |
 | [0002](0002-separate-the-core-with-ports-and-adapters.md) | Separate the core with ports and adapters | accepted |
 | [0003](0003-keep-user-data-in-local-storage-behind-tanstack-query.md) | Keep user data in Local Storage behind TanStack Query | accepted |
+| [0004](0004-rank-names-above-aliases-and-show-the-matched-alias.md) | Rank names above aliases and show the matched alias | accepted |
+| [0005](0005-rank-whole-words-above-parts-of-words.md) | Rank whole words above parts of words | accepted |
 
 ## Adding one
 
