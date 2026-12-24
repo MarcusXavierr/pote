@@ -77,21 +77,6 @@ test.describe("without JavaScript", () => {
     }
   }
 
-  for (const { from, to, screen } of [
-    { from: "pt-BR", to: "en", screen: "goals" },
-    { from: "en", to: "pt-BR", screen: "lunchboxes" },
-  ] as const) {
-    test(`the switch on ${SCREENS[from][screen].path} opens the same page in ${to}`, async ({
-      page,
-    }) => {
-      await page.goto(SCREENS[from][screen].path)
-      await openMenu(page)
-      await getLanguageLink(page, to).click()
-      await expect(page).toHaveURL(SCREENS[to][screen].path)
-      await expectScreen(page, to, screen)
-    })
-  }
-
   test("the switch leaves the query string out", async ({ page }) => {
     await page.goto("/?marmita=abc123")
     await openMenu(page)
@@ -99,24 +84,23 @@ test.describe("without JavaScript", () => {
   })
 })
 
-for (const from of LOCALES) {
-  for (const screen of SCREEN_NAMES) {
-    const to = LANGUAGES[from].other
+for (const { from, to, screen } of [
+  { from: "pt-BR", to: "en", screen: "lunchboxes" },
+  { from: "en", to: "pt-BR", screen: "goals" },
+] as const) {
+  test(`switching ${SCREENS[from][screen].path} to ${to} and going Back`, async ({ page }) => {
+    const errors = collectBrowserErrors(page)
+    await page.goto(SCREENS[from][screen].path, { waitUntil: "networkidle" })
+    await openMenu(page)
+    await getLanguageLink(page, to).click()
+    await expect(page).toHaveURL(SCREENS[to][screen].path)
+    await expectScreen(page, to, screen)
 
-    test(`switching ${SCREENS[from][screen].path} to ${to} and going Back`, async ({ page }) => {
-      const errors = collectBrowserErrors(page)
-      await page.goto(SCREENS[from][screen].path, { waitUntil: "networkidle" })
-      await openMenu(page)
-      await getLanguageLink(page, to).click()
-      await expect(page).toHaveURL(SCREENS[to][screen].path)
-      await expectScreen(page, to, screen)
-
-      await page.goBack()
-      await expect(page).toHaveURL(SCREENS[from][screen].path)
-      await expectScreen(page, from, screen)
-      expect(errors).toEqual([])
-    })
-  }
+    await page.goBack()
+    await expect(page).toHaveURL(SCREENS[from][screen].path)
+    await expectScreen(page, from, screen)
+    expect(errors).toEqual([])
+  })
 }
 
 for (const { url, to, target, screen } of [
@@ -246,12 +230,19 @@ for (const url of ["/nao/existe", "/en/nada", "/en/goals/extra"]) {
   })
 }
 
-test("the English link of the 404 opens the English builder", async ({ page }) => {
-  await page.goto("/en/nada")
-  await page.getByRole("link", { name: "Build a lunchbox" }).click()
-  await expect(page).toHaveURL("/en")
-  await expectScreen(page, "en", "builder")
-})
+for (const { url, link, locale } of [
+  { url: "/nao/existe", link: "Montar uma marmita", locale: "pt-BR" },
+  { url: "/en/nada", link: "Build a lunchbox", locale: "en" },
+] as const) {
+  test(`the link of the 404 at ${url} opens the builder in ${locale}`, async ({ page }) => {
+    const errors = collectBrowserErrors(page)
+    await page.goto(url, { waitUntil: "networkidle" })
+    await page.getByRole("link", { name: link }).click()
+    await expect(page).toHaveURL(SCREENS[locale].builder.path)
+    await expectScreen(page, locale, "builder")
+    expect(errors).toEqual([])
+  })
+}
 
 test("the switch is easy to touch and sits where the layout puts it", async ({ page }) => {
   await page.goto("/metas")

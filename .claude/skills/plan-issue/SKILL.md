@@ -52,7 +52,7 @@ Write the plan in plan mode. Steps 1 and 2 come before it, because plan mode is 
   /plan write the plan for #<N> from the brief above
   ```
 
-Pass the whole brief. The plan starts with the folder and the branch where the work happens. The branch already exists, so the plan has no step to create it.
+Pass the whole brief. The plan starts with the folder and the branch where the work happens. The branch already exists, so the plan has no step to create it. Each acceptance test says where it runs, following "Tests" in `AGENTS.md`: Vitest for the states of a component, Playwright only for what needs the built site.
 
 ### Last task of the plan: design review
 
@@ -93,7 +93,7 @@ Load it before writing the end of the plan. Its section is the last one, with th
 3. **Static analysis:** N/A: `verify` runs it.
 ```
 
-`verify` runs the lint, the format check, the types, the unit tests, the mutation tests and Playwright, on the Node version in `.nvmrc` (26). It replaces the commands that `plan-finish-line` would take from CI, because CI does not run the mutation tests. It runs again every time the Finish Line asks for the Basic Package.
+`verify` runs the lint, the format check, the types, the unit tests, the mutation tests, the component tests and Playwright, on the Node version in `.nvmrc` (26). It replaces the commands that `plan-finish-line` would take from CI, because CI does not run the mutation tests. It runs again every time the Finish Line asks for the Basic Package.
 
 If `package.json` has no `verify` script, tell the user before presenting the plan.
 
