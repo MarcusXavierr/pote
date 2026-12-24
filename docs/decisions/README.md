@@ -11,6 +11,8 @@ An accepted ADR is immutable. When a decision changes, do not edit the old recor
 | [0003](0003-keep-user-data-in-local-storage-behind-tanstack-query.md) | Keep user data in Local Storage behind TanStack Query | accepted |
 | [0004](0004-rank-names-above-aliases-and-show-the-matched-alias.md) | Rank names above aliases and show the matched alias | accepted |
 | [0005](0005-rank-whole-words-above-parts-of-words.md) | Rank whole words above parts of words | accepted |
+| [0006](0006-translate-the-interface-with-paraglide.md) | Translate the interface with Paraglide | accepted |
+| [0007](0007-give-each-language-its-own-urls.md) | Give each language its own URLs | accepted |
 
 ## Adding one
 
