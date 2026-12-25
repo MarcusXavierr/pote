@@ -51,7 +51,10 @@ test("the foods come from one file that the browser can keep, and from nowhere e
       files.push({ url: response.url(), body: response.text() })
     }
   })
+  // On a slow computer the network can be idle for a while before the page asks for the foods.
+  const foodsArrived = page.waitForResponse((response) => FOODS_FILE.test(response.url()))
   await page.goto("/", { waitUntil: "networkidle" })
+  await foodsArrived
 
   const withFoods: string[] = []
   for (const { url, body } of files) {
