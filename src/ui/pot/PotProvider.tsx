@@ -14,8 +14,8 @@ import {
   editPot,
   type PotEdit,
   type PotEditor,
-  type SavedPot,
-  toSavedPot,
+  type SavedDraft,
+  toSavedDraft,
 } from "../../core/domain/potEditor"
 import { m } from "../../paraglide/messages.js"
 import { formatWhole } from "../formatWhole"
@@ -25,7 +25,7 @@ import { useToast } from "../Toast"
 export const POT_DRAFT_KEY = ["potDraft"]
 
 /** Null when nothing is saved, and undefined when it could not be read. */
-export type StoredPot = SavedPot | null | undefined
+export type StoredPot = SavedDraft | null | undefined
 
 type PotState = {
   /** Null until `usePot` opens the saved pot. */
@@ -64,12 +64,12 @@ export function PotProvider({ children }: { children: ReactNode }) {
   const draft = editor?.changed ? editor.draft : undefined
   useEffect(() => {
     if (!draft) return
-    const saving = toSavedPot(draft)
+    const saving = toSavedDraft(draft)
     potDraftStore.save(saving).then(
       () => {
         dispatch({
           type: "saved",
-          stored: queryClient.setQueryData<SavedPot>(POT_DRAFT_KEY, saving),
+          stored: queryClient.setQueryData<SavedDraft>(POT_DRAFT_KEY, saving),
         })
         failedToSave.current = false
       },

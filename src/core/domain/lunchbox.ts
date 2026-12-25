@@ -21,6 +21,25 @@ export const MAX_NAME_LENGTH = 60
 /** Without spaces at the ends. Undefined when nothing is left. */
 export const cleanName = (typed: string): string | undefined => typed.trim() || undefined
 
+type CopyOptions = {
+  id: string
+  now: Date
+  /** Puts what marks a copy, such as " (cópia)", around the name. Only a few letters. */
+  format: (name: string) => string
+}
+
+/** The same pot and meal, saved now and never used. A long name loses its end, so that what marks it fits. */
+export function copyLunchbox(lunchbox: Lunchbox, { id, now, format }: CopyOptions): Lunchbox {
+  // Whole characters, because an emoji has two units.
+  const characters = Array.from(lunchbox.name)
+  let name = format(lunchbox.name)
+  while (name.length > MAX_NAME_LENGTH) {
+    characters.pop()
+    name = format(characters.join("").trimEnd())
+  }
+  return { ...lunchbox, id, name, savedAt: now.toISOString(), lastUsedAt: null }
+}
+
 /** The meal the save dialog starts with. */
 export function suggestMeal(kcal: number, goals: Goals | null): Meal {
   if (!goals) return "lunch"

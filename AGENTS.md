@@ -63,13 +63,13 @@ Create a port only for something that leaves the app, such as saved data or the 
 
 Pages are prerendered at build time. Never read `localStorage` or `window` while rendering; read user data with `useQuery`, whose query function runs only in the browser, and never prefetch it in a route loader. An id that exists only in the user's browser goes in the query string, never in the path.
 
-The pot being edited lives in `PotProvider`, above the pages, with its history. A screen reads it with `usePot` and changes it only with `edit`. A new action is a new `PotEdit` in `potEditor.ts`, and "Desfazer" covers it. The exception is `startOver`, which saving a lunchbox uses: it empties the pot and clears the history.
+The pot being edited lives in `PotProvider`, above the pages, with its history. A screen reads it with `usePot` and changes it only with `edit`. A new action is a new `PotEdit` in `potEditor.ts`, and "Desfazer" covers it. The exceptions are `startOver`, which empties the pot, and `use`, which opens a saved lunchbox: both clear the history.
 
 `layoutPot` in `src/core/domain` decides the place of each block in the drawing of the pot. `PotTray` is the large drawing, which animates and can be tapped, and `PotMiniature` is the small one, which works on a page without Motion.
 
 `compareWithGoals` in `src/core/domain` decides everything the calories card says about the goals: the bars, the calories to mention and when to ask about the oil. The oil is a question, never a warning about the fat.
 
-`Dialog` is the only modal. While it is open, a toast shows inside it, because the rest of the page takes no taps.
+`Dialog` is the only modal. While it is open, a toast shows inside it, because the rest of the page takes no taps. A toast can have one action, such as "Desfazer", and then it comes back after a newer toast that has none.
 
 ### Saved data
 
@@ -78,6 +78,8 @@ Copy the goals: `GoalsStore` (port), `goalsStore.ts` (adapter), `useGoals.ts` (h
 - An adapter gives `savedValue` a key, a version and a Zod schema. `savedValue` alone knows the stored format (ADR-0008).
 - `read` gives `null` when nothing was ever saved, and rejects when there is something it cannot read. That value stays stored until the next save.
 - The lunchboxes are a list, and follow ADR-0010: each one is checked on its own, and a list that cannot be read is never replaced.
+- `lunchboxId` in the draft is the only link between the pot and its lunchbox, and every edit keeps it, except `startOver` and `use`.
+- Change a stored lunchbox with `change`, only the fields that change. Saving the one on the screen could bring back old data. For the same reason, `remove` gives the function that puts back the stored one.
 - The numbers people see of a saved pot come from `getShownTotals`.
 - Raise the version only when old data would be read wrongly, not when a union gains a member.
 - The draft of the pot keeps ids and exact grams, never the calories or nutrients of a food: those come from the catalog.

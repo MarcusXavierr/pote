@@ -2,7 +2,14 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import type { FoodGroup } from "./food.ts"
 import { DEFAULT_GOALS, type Goals } from "./goals.ts"
-import { cleanName, getShownTotals, suggestMeal } from "./lunchbox.ts"
+import {
+  cleanName,
+  copyLunchbox,
+  getShownTotals,
+  type Lunchbox,
+  MAX_NAME_LENGTH,
+  suggestMeal,
+} from "./lunchbox.ts"
 import { getTotals, type Ingredient, type Pot, startPot } from "./pot.ts"
 import { editPot, type PotEdit, type PotEditor } from "./potEditor.ts"
 
@@ -85,4 +92,58 @@ describe("the totals people see", () => {
     assert.equal(getShownTotals(pot).grams, 352)
     assert.equal(getShownTotals(pot).kcal, 560)
   })
+})
+
+describe("a copy", () => {
+  const LUNCHBOX: Lunchbox = {
+    id: "first",
+    name: "Frango com arroz",
+    meal: "any",
+    savedAt: "2026-12-01T12:00:00.000Z",
+    lastUsedAt: "2026-12-20T12:00:00.000Z",
+    pot: {
+      kcal: 560,
+      kcalTyped: true,
+      proteinPerKcal: 0.075,
+      foods: [{ id: "rice", grams: 100.4, locked: true, moved: true, base: 200 }],
+    },
+  }
+  const copy = (name: string) =>
+    copyLunchbox(
+      { ...LUNCHBOX, name },
+      {
+        id: "second",
+        now: new Date("2026-12-25T12:00:00.000Z"),
+        format: (original) => `${original} (cópia)`,
+      }
+    )
+
+  test("has the whole pot and the meal, is saved now and was never used", () => {
+    assert.deepEqual(copy(LUNCHBOX.name), {
+      ...LUNCHBOX,
+      id: "second",
+      name: "Frango com arroz (cópia)",
+      savedAt: "2026-12-25T12:00:00.000Z",
+      lastUsedAt: null,
+    })
+  })
+
+  for (const [what, name, expected] of [
+    ["of 52 letters fits whole", "a".repeat(52), `${"a".repeat(52)} (cópia)`],
+    ["of 53 letters loses one", "a".repeat(53), `${"a".repeat(52)} (cópia)`],
+    ["of 60 letters loses 8", "a".repeat(60), `${"a".repeat(52)} (cópia)`],
+    [
+      "loses the space at the cut",
+      `${"a".repeat(51)} ${"b".repeat(8)}`,
+      `${"a".repeat(51)} (cópia)`,
+    ],
+    // An emoji has two units, and half of one is not a letter.
+    ["never has half an emoji", `${"a".repeat(51)}🍚${"b".repeat(7)}`, `${"a".repeat(51)} (cópia)`],
+  ] as const) {
+    test(`with a name ${what}`, () => {
+      const copied = copy(name).name
+      assert.equal(copied, expected)
+      assert.ok(copied.length <= MAX_NAME_LENGTH)
+    })
+  }
 })

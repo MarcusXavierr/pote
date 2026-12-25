@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from "vitest"
+import { useRef, useState } from "react"
 import { type Locator, page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { Button } from "./Button"
@@ -24,6 +25,34 @@ function ToastButtons() {
       <Button variant="secondary" onClick={() => showToast({ tone: "error", message: NOT_SAVED })}>
         Mostrar erro
       </Button>
+    </>
+  )
+}
+
+function ToastWithAction({ onUndo = () => {} }: { onUndo?: () => void }) {
+  const showToast = useToast()
+  const isOpen = useRef<() => boolean>(() => false)
+  const [wasOpen, setWasOpen] = useState<boolean>()
+  return (
+    <>
+      <h1 tabIndex={-1}>Minhas marmitas</h1>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          isOpen.current = showToast({
+            tone: "neutral",
+            message: "3 marmitas excluídas.",
+            action: { label: "Desfazer", onClick: onUndo },
+          })
+        }}
+      >
+        Excluir três
+      </Button>
+      <Button variant="secondary" onClick={() => setWasOpen(isOpen.current())}>
+        Conferir
+      </Button>
+      <p>{wasOpen === undefined ? "" : `aberto: ${wasOpen ? "sim" : "não"}`}</p>
+      <ToastButtons />
     </>
   )
 }
@@ -125,6 +154,75 @@ test("its close button closes it and is big enough to touch", async () => {
   expectEasyToTouch([getCloseButton(errorToast)])
   await getCloseButton(errorToast).click()
   await expect.element(errorToast).not.toBeInTheDocument()
+})
+
+const renderScreen = (onUndo?: () => void) =>
+  render(
+    <ToastProvider>
+      <ToastWithAction onUndo={onUndo} />
+    </ToastProvider>
+  )
+
+describe("a toast with an action", () => {
+  const deleteThree = page.getByRole("button", { name: "Excluir três" })
+  const check = page.getByRole("button", { name: "Conferir" })
+  const undo = page.getByRole("button", { name: "Desfazer" })
+
+  test("runs it once and closes, with the focus on the title of the page", async () => {
+    let undone = 0
+    await renderScreen(() => {
+      undone += 1
+    })
+    await deleteThree.click()
+    expectEasyToTouch([undo, getCloseButton(neutralToast)])
+    await expectEnoughContrast()
+    await undo.click()
+    await expect.element(neutralToast).not.toBeInTheDocument()
+    expect(undone).toBe(1)
+    await expect.element(page.getByRole("heading", { level: 1 })).toHaveFocus()
+  })
+
+  test("says whether it is still open", async () => {
+    await renderScreen()
+    await deleteThree.click()
+    await check.click()
+    await expect.element(page.getByText("aberto: sim")).toBeVisible()
+    await getCloseButton(neutralToast).click()
+    await check.click()
+    await expect.element(page.getByText("aberto: não")).toBeVisible()
+  })
+
+  test("comes back after an error that has none, because it is the only way to undo", async () => {
+    await renderScreen()
+    await deleteThree.click()
+    await failButton.click()
+    await expect.element(errorToast).toBeVisible()
+    await expect.element(undo).not.toBeInTheDocument()
+    await check.click()
+    await expect.element(page.getByText("aberto: sim")).toBeVisible()
+    await getCloseButton(errorToast).click()
+    await expect.element(undo).toBeVisible()
+    await getCloseButton(neutralToast).click()
+    await expect.element(neutralToast).not.toBeInTheDocument()
+  })
+
+  for (const width of [360, 320]) {
+    test(`keeps the button and the X beside the text at ${width}px`, async () => {
+      const { innerWidth, innerHeight } = window
+      onTestFinished(() => page.viewport(innerWidth, innerHeight))
+      await page.viewport(width, 800)
+      await renderScreen()
+      await deleteThree.click()
+      const text = page.getByText("3 marmitas excluídas.").element().getBoundingClientRect()
+      const [undoBox, closeBox] = [undo, getCloseButton(neutralToast)].map((button) =>
+        button.element().getBoundingClientRect()
+      )
+      expect(undoBox?.left).toBeGreaterThanOrEqual(text.right)
+      expect(closeBox?.left).toBeGreaterThanOrEqual(undoBox?.right ?? Number.NaN)
+      expect(undoBox?.top).toBe(closeBox?.top)
+      expect(text.height).toBeLessThanOrEqual(width === 360 ? 24 : 48)
+    })
+  }
 })
 
 for (const { tone, button, toast } of [

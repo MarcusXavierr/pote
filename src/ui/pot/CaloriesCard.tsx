@@ -24,7 +24,8 @@ type CaloriesCardProps = {
   /** Null when there are none. */
   goals: Goals | null
   onEdit: (edit: PotEdit) => void
-  /** The person wants to save the pot as a lunchbox. */
+  saveLabel: string
+  /** The person wants to save the pot, as a new lunchbox or over the one it came from. */
   onSave: () => void
   saveButtonRef: Ref<HTMLButtonElement>
 }
@@ -35,6 +36,7 @@ export function CaloriesCard({
   foods,
   goals,
   onEdit,
+  saveLabel,
   onSave,
   saveButtonRef,
 }: CaloriesCardProps) {
@@ -84,7 +86,7 @@ export function CaloriesCard({
     >
       <OilTip oil={comparison?.oil} onAdd={addOil} />
       <output className="sr-only">{addedOil && m.foods_added({ food: addedOil })}</output>
-      <SaveButton ref={saveButtonRef} disabled={grams === 0} onClick={onSave} />
+      <SaveButton ref={saveButtonRef} label={saveLabel} disabled={grams === 0} onClick={onSave} />
     </CardFrame>
   )
 }
@@ -122,12 +124,13 @@ export function LoadingCaloriesCard() {
       }
     >
       {/* Without JavaScript it would do nothing. */}
-      <SaveButton disabled className="noscript:hidden" />
+      <SaveButton label={m.lunchbox_save()} disabled className="noscript:hidden" />
     </CardFrame>
   )
 }
 
 type SaveButtonProps = {
+  label: string
   disabled: boolean
   onClick?: () => void
   className?: string
@@ -135,10 +138,10 @@ type SaveButtonProps = {
 }
 
 /** At the bottom of the card, whatever its height. */
-const SaveButton = ({ className = "", ...rest }: SaveButtonProps) => (
+const SaveButton = ({ label, className = "", ...rest }: SaveButtonProps) => (
   <div className={`mt-auto pt-4.5 sm:pt-5 ${className}`}>
     <Button variant="primary" size="large" icon="save" className="w-full" {...rest}>
-      {m.lunchbox_save()}
+      {label}
     </Button>
   </div>
 )

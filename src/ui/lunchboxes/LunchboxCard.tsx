@@ -1,9 +1,12 @@
-import { type ReactNode, type Ref, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { type MouseEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react"
 import type { Food } from "../../core/domain/food"
 import type { Pot } from "../../core/domain/pot"
 import { m } from "../../paraglide/messages.js"
+import { Button } from "../Button"
 import { Placeholder } from "../Placeholder"
 import { PotMiniature } from "../pot/PotMiniature"
+import { CardMenu } from "./CardMenu"
+import { getAgeText } from "./getAgeText"
 import { getMealName } from "./getMealName"
 import { getNamedFoods } from "./getNamedFoods"
 import { PotCalories, PotMacros } from "./PotNumbers"
@@ -11,27 +14,39 @@ import type { OpenLunchbox } from "./useLunchboxes"
 
 type LunchboxCardProps = OpenLunchbox & {
   foods: ReadonlyMap<string, Food>
+  /** What "hoje" is. */
+  now: Date
   /** Without the foods there are no numbers, and none are coming. */
   foodsFailed: boolean
   /** It was just saved. */
   isNew: boolean
+  /** Undefined while the pot cannot be opened. */
+  onUse: ((event: MouseEvent) => void) | undefined
+  onRename: () => void
+  onDuplicate: () => void
+  onDelete: () => void
 }
 
-/** A saved lunchbox: its drawing, its meal, its name and its numbers. */
-export function LunchboxCard({ lunchbox, pot, foods, foodsFailed, isNew }: LunchboxCardProps) {
-  const card = useRef<HTMLElement>(null)
-
-  // The button that saved it went away with its page.
-  useEffect(() => {
-    if (isNew) card.current?.focus({ preventScroll: true })
-  }, [isNew])
-
+/** A saved lunchbox: its drawing, its meal, its name and its numbers, and what can be done with it. */
+export function LunchboxCard({
+  lunchbox,
+  draft,
+  foods,
+  now,
+  foodsFailed,
+  isNew,
+  onUse,
+  ...menu
+}: LunchboxCardProps) {
+  const titleId = `lunchbox-${lunchbox.id}`
+  const date = (
+    <time dateTime={lunchbox.lastUsedAt ?? lunchbox.savedAt}>{getAgeText(lunchbox, now)}</time>
+  )
   return (
     <CardFrame
-      cardRef={card}
-      titleId={`lunchbox-${lunchbox.id}`}
+      titleId={titleId}
       isNew={isNew}
-      pot={pot}
+      pot={draft?.pot}
       foods={foods}
       missing={foodsFailed ? "–" : NUMBER_COMING}
       pills={
@@ -45,8 +60,26 @@ export function LunchboxCard({ lunchbox, pot, foods, foodsFailed, isNew }: Lunch
           )}
         </>
       }
+      date={date}
+      actions={
+        <>
+          <Button
+            variant="tint"
+            aria-describedby={titleId}
+            disabled={!onUse}
+            className="sm:flex-1"
+            onClick={onUse}
+          >
+            {m.lunchbox_use()}
+          </Button>
+          <CardMenu describedBy={titleId} {...menu} />
+        </>
+      }
     >
-      <LunchboxName id={`lunchbox-${lunchbox.id}`}>{lunchbox.name}</LunchboxName>
+      {/* A new name is measured again. */}
+      <LunchboxName key={lunchbox.name} id={titleId}>
+        {lunchbox.name}
+      </LunchboxName>
     </CardFrame>
   )
 }
@@ -100,6 +133,13 @@ export const LoadingLunchboxCard = () => (
     foods={new Map()}
     missing={NUMBER_COMING}
     pills={<Placeholder className="h-6 w-16" />}
+    date={<Placeholder className="h-[0.8em] w-24" />}
+    actions={
+      <>
+        <span className="bg-surface-sunken h-11 w-17 flex-none rounded-full sm:flex-1" />
+        <span className="bg-surface-sunken size-11 flex-none rounded-full" />
+      </>
+    }
   >
     <p className={NAME}>
       <Placeholder className="h-[0.8em] w-3/4" />
@@ -107,16 +147,18 @@ export const LoadingLunchboxCard = () => (
   </CardFrame>
 )
 
-/** For the cards and what holds them: one row each for the drawing, the name, the calories and the macros. */
-export const CARD_ROWS = "sm:row-span-4 sm:grid sm:grid-rows-subgrid"
+/** For the cards and what holds them: one row each for the drawing, the name, the calories, the macros and the buttons. */
+export const CARD_ROWS = "sm:row-span-5 sm:grid sm:grid-rows-subgrid"
 
 const NAME = "text-item sm:text-section w-full font-black text-pretty wrap-anywhere"
 const PILL =
   "text-micro inline-flex min-h-6 items-center rounded-full px-2.5 max-[22.5rem]:px-2 font-extrabold"
+// Its green line already shows that it has the focus.
+const NEW = "ring-brand ring-2 focus-visible:outline-none"
+const DATE = "text-micro text-ink-muted font-semibold"
 const NUMBER_COMING = <Placeholder className="h-[0.7em] w-[1.8em]" />
 
 type CardFrameProps = {
-  cardRef?: Ref<HTMLElement>
   /** Undefined for a card that is only a place. */
   titleId?: string
   isNew?: boolean
@@ -124,6 +166,9 @@ type CardFrameProps = {
   foods: ReadonlyMap<string, Food>
   missing: ReactNode
   pills: ReactNode
+  /** When it was used or saved. On a computer it goes after the pills, and on a phone beside the buttons. */
+  date: ReactNode
+  actions: ReactNode
   /** The name. */
   children: ReactNode
 }
@@ -133,22 +178,21 @@ type CardFrameProps = {
  * share its rows, so that their numbers are at the same height whatever the size of the names.
  */
 const CardFrame = ({
-  cardRef,
   titleId,
   isNew = false,
   pot,
   foods,
   missing,
   pills,
+  date,
+  actions,
   children,
 }: CardFrameProps) => (
   <article
-    ref={cardRef}
     tabIndex={-1}
     aria-hidden={!titleId}
     aria-labelledby={titleId}
-    // The green line already shows the new one, which takes the focus.
-    className={`bg-surface shadow-card grid h-full grid-cols-[auto_minmax(0,1fr)] content-start gap-x-4 max-[22.5rem]:gap-x-3 gap-y-0 rounded-lg p-3.5 focus-visible:outline-none sm:grid-cols-1 sm:rounded-xl sm:p-4.5 ${CARD_ROWS} ${isNew ? "ring-brand ring-2" : ""}`}
+    className={`bg-surface shadow-card scroll-my-4 grid h-full grid-cols-[auto_minmax(0,1fr)] content-start gap-x-4 max-[22.5rem]:gap-x-3 gap-y-0 rounded-lg p-3.5 sm:grid-cols-1 sm:rounded-xl sm:p-4.5 ${CARD_ROWS} ${isNew ? NEW : ""}`}
   >
     <PotMiniature
       foods={pot ? getNamedFoods(pot, foods) : []}
@@ -156,7 +200,10 @@ const CardFrame = ({
       className="row-span-2 h-21 w-23 max-[22.5rem]:w-18 sm:row-span-1 sm:h-31.5 sm:w-full"
     />
     <div className="sm:mt-4">
-      <div className="mb-1.5 flex flex-wrap gap-1.5">{pills}</div>
+      <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+        {pills}
+        <span className={`ms-0.5 max-sm:hidden ${DATE}`}>{date}</span>
+      </div>
       {children}
     </div>
     <div className="mt-1.5">
@@ -164,6 +211,10 @@ const CardFrame = ({
     </div>
     <div className="col-span-full mt-4 sm:mt-3">
       <PotMacros pot={pot} missing={missing} look="card" />
+    </div>
+    <div className="col-span-full mt-3 flex flex-wrap items-center gap-2 supports-[selector(:popover-open)]:flex-nowrap sm:mt-4">
+      <span className={`min-w-0 flex-1 sm:hidden ${DATE}`}>{date}</span>
+      {actions}
     </div>
   </article>
 )

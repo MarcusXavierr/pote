@@ -177,7 +177,7 @@ describe("what cannot be saved loses nothing", () => {
     const store = createLunchboxes()
     await openSaveDialog({
       lunchboxStore: {
-        read: () => store.read(),
+        ...store,
         save: (lunchbox: Lunchbox) =>
           disk.full ? Promise.reject(new Error("full")) : store.save(lunchbox),
       },
@@ -204,6 +204,7 @@ describe("what cannot be saved loses nothing", () => {
   test("when the stored list cannot be read, it asks to reload", async () => {
     await openSaveDialog({
       lunchboxStore: {
+        ...createLunchboxes(),
         read: () => Promise.reject(new Error("broken")),
         save: async () => "unreadable",
       },
@@ -225,7 +226,7 @@ test("two fast tries save one", async () => {
   const disk = createSlow<undefined>()
   await openSaveDialog({
     lunchboxStore: {
-      read: () => store.read(),
+      ...store,
       save: async (lunchbox) => {
         await disk.promise
         return store.save(lunchbox)

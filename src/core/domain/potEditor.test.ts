@@ -11,6 +11,7 @@ import {
   type PotEdit,
   type PotEditor,
   restorePot,
+  toSavedDraft,
   toSavedPot,
 } from "./potEditor.ts"
 
@@ -134,6 +135,64 @@ describe("starting over, after saving", () => {
 
   test("ends the notice of an unreadable pot", () => {
     assert.equal(run({ ...EMPTY, unreadable: true }, START).unreadable, false)
+  })
+})
+
+describe("a pot that came from a lunchbox", () => {
+  const LINKED: PotEditor = { ...THREE, draft: { ...THREE.draft, lunchboxId: "first" } }
+  const EVERY_EDIT = [
+    add({ ...RICE, id: "brown rice" }),
+    step("rice", 5),
+    typeGrams("rice", 200),
+    typeKcal(800),
+    lock("chicken"),
+    remove("beans"),
+    remove("rice"),
+    remove("chicken"),
+    remove("brown rice"),
+    add(BEANS),
+  ]
+
+  test("keeps the link through every edit and undo, even with no food left", () => {
+    let editor = LINKED
+    for (const edit of EVERY_EDIT) {
+      const next = run(editor, edit)
+      assert.notEqual(next.draft, editor.draft)
+      assert.equal(next.draft.lunchboxId, "first")
+      editor = next
+    }
+    for (const _ of EVERY_EDIT) {
+      editor = run(editor, UNDO)
+      assert.equal(editor.draft.lunchboxId, "first")
+    }
+    assert.equal(editor.draft, LINKED.draft)
+  })
+
+  test("using it brings the draft as it is, whatever the goals, and nothing to undo", () => {
+    const { draft } = run(LINKED, typeKcal(560), typeGrams("rice", 0), lock("chicken"))
+    const other = { ...run(EMPTY, add(RICE), typeKcal(900)), unreadable: true, steppedId: "rice" }
+    const used = editPot(other, { type: "use", draft }, OTHER_GOALS)
+    assert.deepEqual(used, { draft, past: [], changed: true, unreadable: false })
+    assert.equal(used.draft, draft)
+    assert.equal(run(used, UNDO).draft, draft)
+  })
+
+  test("starting over drops the link", () => {
+    assert.equal("lunchboxId" in run(LINKED, { type: "startOver" }).draft, false)
+  })
+
+  test("the saved draft has the link, and the saved pot does not", () => {
+    assert.deepEqual(toSavedDraft(LINKED.draft), {
+      ...toSavedPot(THREE.draft),
+      lunchboxId: "first",
+    })
+    assert.equal("lunchboxId" in toSavedPot(LINKED.draft), false)
+  })
+
+  test("without a link the saved draft has no key for it, as when it is read back", () => {
+    for (const draft of [THREE.draft, { ...THREE.draft, lunchboxId: undefined }]) {
+      assert.equal("lunchboxId" in toSavedDraft(draft), false)
+    }
   })
 })
 

@@ -20,6 +20,8 @@ export type PotDraft = {
   pot: Pot
   /** False while the calories are the suggested ones. */
   kcalTyped: boolean
+  /** The lunchbox it came from, which saving updates. It may no longer exist. */
+  lunchboxId?: string
 }
 
 export type PotEdit =
@@ -32,8 +34,10 @@ export type PotEdit =
   /** Whole and above 0. */
   | { type: "typeKcal"; kcal: number }
   | { type: "undo" }
-  /** Empties the pot after it is saved. The only edit that "Desfazer" does not cover. */
+  /** An empty pot, from no lunchbox. "Desfazer" does not cover this one and `use`: they clear the history. */
   | { type: "startOver" }
+  /** Puts a lunchbox in the place of the pot, exactly as it was saved. */
+  | { type: "use"; draft: PotDraft }
 
 export type PotEditor = {
   draft: PotDraft
@@ -51,10 +55,8 @@ export type PotEditor = {
 /** `goals` are the ones of now, which an empty pot follows. */
 export function editPot(editor: PotEditor, edit: PotEdit, goals: Goals | null): PotEditor {
   if (edit.type === "undo") return undo(editor)
-  if (edit.type === "startOver") {
-    const draft = { pot: startPot(goals), kcalTyped: false }
-    return { draft, past: [], changed: true, unreadable: false }
-  }
+  if (edit.type === "startOver") return replaceDraft({ pot: startPot(goals), kcalTyped: false })
+  if (edit.type === "use") return replaceDraft(edit.draft)
   const before = followGoals(editor.draft, goals)
   const { pot, problem: kind } = change(before.pot, edit)
   const problem = kind && ("id" in edit ? { kind, id: edit.id } : { kind })
@@ -63,7 +65,7 @@ export function editPot(editor: PotEditor, edit: PotEdit, goals: Goals | null): 
   const steppedId = edit.type === "step" ? edit.id : undefined
   const continuesStep = steppedId !== undefined && steppedId === editor.steppedId
   return {
-    draft: { pot, kcalTyped: before.kcalTyped || edit.type === "typeKcal" },
+    draft: { ...before, pot, kcalTyped: before.kcalTyped || edit.type === "typeKcal" },
     past: continuesStep ? editor.past : [...editor.past, before],
     steppedId,
     changed: true,
@@ -72,13 +74,23 @@ export function editPot(editor: PotEditor, edit: PotEdit, goals: Goals | null): 
   }
 }
 
+const replaceDraft = (draft: PotDraft): PotEditor => ({
+  draft,
+  past: [],
+  changed: true,
+  unreadable: false,
+})
+
 function undo(editor: PotEditor): PotEditor {
   const draft = editor.past.at(-1)
   if (!draft) return { ...editor, problem: undefined }
   return { draft, past: editor.past.slice(0, -1), changed: true, unreadable: false }
 }
 
-function change(pot: Pot, edit: Exclude<PotEdit, { type: "undo" | "startOver" }>): PotChange {
+function change(
+  pot: Pot,
+  edit: Exclude<PotEdit, { type: "undo" | "startOver" | "use" }>
+): PotChange {
   switch (edit.type) {
     case "add": {
       const isThere = pot.foods.some(({ food }) => food.id === edit.food.id)
@@ -133,7 +145,16 @@ export function toSavedPot({ pot, kcalTyped }: PotDraft): SavedPot {
   }
 }
 
-/** Undefined when a food is not in the catalog. */
+/** The pot being edited as it is stored. */
+export type SavedDraft = SavedPot & Pick<PotDraft, "lunchboxId">
+
+export const toSavedDraft = (draft: PotDraft): SavedDraft => ({
+  ...toSavedPot(draft),
+  // Never the key with undefined, which JSON drops: the draft read back would look like one of another tab.
+  ...(draft.lunchboxId !== undefined && { lunchboxId: draft.lunchboxId }),
+})
+
+/** Without the lunchbox it came from. Undefined when a food is not in the catalog. */
 export function restorePot(
   { kcal, kcalTyped, proteinPerKcal, foods }: SavedPot,
   catalog: ReadonlyMap<string, Ingredient>

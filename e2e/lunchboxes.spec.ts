@@ -8,19 +8,21 @@ import {
   SCREENS,
 } from "./screens"
 
-const FOODS = [
-  "Peito de frango sem pele, grelhado",
-  "Arroz branco, cozido",
-  "Feijão carioca, cozido",
-]
+const CHICKEN = "Peito de frango sem pele, grelhado"
+const RICE = "Arroz branco, cozido"
+const FOODS = [CHICKEN, RICE, "Feijão carioca, cozido"]
+const FIVE = [CHICKEN, RICE, "Feijão preto, cozido", "Brócolis, cozido", "Cenoura, cozida"]
 
 const getKcal = (page: Page) => page.getByRole("textbox", { name: "Calorias do pote" })
 const getNames = (page: Page) => page.getByRole("article").getByRole("heading")
 
-async function buildPot(page: Page, kcal: string) {
+const getGrams = (page: Page, food: string) =>
+  page.getByRole("textbox", { name: `Gramas de ${food}`, exact: true })
+
+async function buildPot(page: Page, kcal: string, foods = FOODS) {
   await getKcal(page).fill(kcal)
   await getKcal(page).press("Enter")
-  for (const food of FOODS) {
+  for (const food of foods) {
     await page.getByRole("searchbox").fill(food)
     await page.getByRole("button", { name: `Pôr no pote: ${food}`, exact: true }).click()
   }
@@ -45,7 +47,7 @@ async function open(page: Page, screen: "builder" | "goals") {
 test("a saved pot opens the list with it first, and it stays", async ({ page }) => {
   const errors = collectBrowserErrors(page)
   const documentLoads = countDocumentLoads(page)
-  const isNew = page.getByText("Nova", { exact: true })
+  const isNew = page.getByRole("article").getByText("Nova", { exact: true })
 
   await page.goto(SCREENS["pt-BR"].builder.path)
   await buildPot(page, "560")
@@ -81,6 +83,68 @@ test("a saved pot opens the list with it first, and it stays", async ({ page }) 
   await expect(getNames(page)).toHaveText(["Marmita da janta", "Frango com arroz"])
   await expect(page.getByRole("article").last()).toContainText("Lunch")
   await expect(page.getByRole("article").last()).toContainText("560 kcal · 471 g")
+  expect(errors).toEqual([])
+})
+
+test("a saved lunchbox is used again and updated, from the goals to the reload", async ({
+  page,
+}) => {
+  const errors = collectBrowserErrors(page)
+  const title = page.getByRole("heading", { level: 1 })
+  const card = page.getByRole("article", { name: "Frango com arroz" })
+
+  async function typeRice(grams: string) {
+    await getGrams(page, RICE).fill(grams)
+    await getGrams(page, RICE).press("Enter")
+  }
+  async function expectGrams(...grams: number[]) {
+    for (const [index, food] of FIVE.entries()) {
+      await expect(getGrams(page, food)).toHaveValue(String(grams[index]))
+    }
+  }
+  async function useAgain() {
+    await card.getByRole("button", { name: "Usar" }).click()
+    await expect(page).toHaveURL(SCREENS["pt-BR"].builder.path)
+    await expect(title).toHaveText("Frango com arroz")
+    // The button that had the focus went away with its page.
+    await expect(title).toBeFocused()
+  }
+
+  await page.goto(SCREENS["pt-BR"].goals.path)
+  await page.getByRole("textbox", { name: "Meta diária" }).fill("2100")
+  await page.getByRole("button", { name: "Salvar metas" }).click()
+  await expect(page.getByRole("button", { name: "Metas salvas" })).toBeVisible()
+  await open(page, "builder")
+  await buildPot(page, "560", FIVE)
+  await typeRice("100")
+  await expectGrams(148, 100, 199, 80, 80)
+  await savePot(page, "Frango com arroz")
+  await expect(card).toContainText("560 kcal · 607 g")
+
+  await useAgain()
+  await expect(getKcal(page)).toHaveValue("560")
+  await expectGrams(148, 100, 199, 80, 80)
+  await typeRice("150")
+  await expectGrams(123, 150, 166, 80, 80)
+  await page.getByRole("button", { name: "Atualizar marmita", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "Atualizar marmita" })
+  await expect(dialog.getByRole("textbox", { name: "Nome da marmita" })).toHaveValue(
+    "Frango com arroz"
+  )
+  await expect(dialog.getByRole("radio", { name: "Almoço" })).toBeChecked()
+  await dialog.getByRole("button", { name: "Atualizar marmita", exact: true }).click()
+  await expectScreen(page, "pt-BR", "lunchboxes")
+  await expect(getNames(page)).toHaveText(["Frango com arroz"])
+  await expect(card).toContainText("560 kcal · 599 g")
+  await expect(card).toContainText("Usada hoje")
+
+  await page.reload()
+  await useAgain()
+  await expectGrams(123, 150, 166, 80, 80)
+  // The link to the lunchbox is in the draft, and never in the URL.
+  await page.reload()
+  await expect(title).toHaveText("Frango com arroz")
+  await expect(page).toHaveURL(SCREENS["pt-BR"].builder.path)
   expect(errors).toEqual([])
 })
 

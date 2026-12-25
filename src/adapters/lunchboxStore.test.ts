@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import type { Lunchbox } from "../core/domain/lunchbox.ts"
+import type { LunchboxStore } from "../core/ports/LunchboxStore.ts"
 import { createLunchboxStore } from "./lunchboxStore.ts"
 import { createStorage } from "./testStorage.ts"
 
@@ -93,6 +94,85 @@ test("a field of a newer release survives a save of another lunchbox", async () 
   assert.equal(getStored(), inFormat(SECOND, newer))
 })
 
+describe("changing some fields", () => {
+  test("changes only them, and nothing else of the list", async () => {
+    const newer = { ...FIRST, color: "green", pot: { ...FIRST.pot, note: "sem sal" } }
+    const { store, getStored } = open(inFormat(BROKEN, newer, SECOND))
+    assert.equal(await store.change("first", { name: "Arroz de segunda" }), "saved")
+    assert.equal(getStored(), inFormat(BROKEN, { ...newer, name: "Arroz de segunda" }, SECOND))
+    assert.equal(await store.change("second", { lastUsedAt: FIRST.savedAt }), "saved")
+    assert.equal(
+      getStored(),
+      inFormat(
+        BROKEN,
+        { ...newer, name: "Arroz de segunda" },
+        { ...SECOND, lastUsedAt: FIRST.savedAt }
+      )
+    )
+  })
+
+  test("of one that is not there says so and writes nothing", async () => {
+    for (const stored of [undefined, inFormat(BROKEN, FIRST)]) {
+      const { store, getStored } = open(stored)
+      assert.equal(await store.change("second", { name: "Janta" }), "missing")
+      assert.equal(getStored(), stored ?? null)
+    }
+  })
+
+  test("of one that cannot be read would hide the change, so it stays as it was", async () => {
+    const { store, getStored } = open(inFormat(BROKEN))
+    assert.equal(await store.change("broken", { pot: FIRST.pot }), "missing")
+    assert.equal(getStored(), inFormat(BROKEN))
+  })
+})
+
+/** Removes the one that the screen shows, does something else, and puts it back. */
+async function removeAndPutBack(stored: string, meanwhile?: (store: LunchboxStore) => unknown) {
+  const { store, getStored } = open(stored)
+  const putBack = await store.remove(FIRST)
+  assert.ok(typeof putBack === "function")
+  await meanwhile?.(store)
+  assert.equal(await putBack(), "saved")
+  return getStored()
+}
+
+describe("removing", () => {
+  test("takes only that one out, and leaves the others as they were", async () => {
+    const newer = { ...FIRST, color: "green" }
+    const { store, getStored } = open(inFormat(BROKEN, SECOND, newer, null))
+    await store.remove(SECOND)
+    assert.equal(getStored(), inFormat(BROKEN, newer, null))
+  })
+
+  test("one that is not there counts as removed", async () => {
+    for (const stored of [undefined, inFormat(FIRST)]) {
+      const { store, getStored } = open(stored)
+      assert.notEqual(await store.remove(SECOND), "unreadable")
+      assert.equal(getStored(), stored ?? null)
+    }
+  })
+
+  test("what comes back is what was stored, and not the older one of the screen", async () => {
+    const newer = { ...FIRST, name: "Arroz de segunda", color: "green" }
+    assert.equal(
+      await removeAndPutBack(inFormat(BROKEN, SECOND, newer)),
+      inFormat(newer, BROKEN, SECOND)
+    )
+  })
+
+  test("one that another tab had removed comes back too", async () => {
+    assert.equal(await removeAndPutBack(inFormat(SECOND)), inFormat(FIRST, SECOND))
+  })
+
+  test("one that is there again is never replaced", async () => {
+    const updated = { ...FIRST, name: "Arroz de segunda" }
+    assert.equal(
+      await removeAndPutBack(inFormat(FIRST, SECOND), (store) => store.save(updated)),
+      inFormat(updated, SECOND)
+    )
+  })
+})
+
 for (const [problem, stored] of [
   ["broken JSON", '{"version":1,'],
   ["another version", JSON.stringify({ version: 2, data: [FIRST] })],
@@ -102,6 +182,8 @@ for (const [problem, stored] of [
     const { store, getStored } = open(stored)
     await assert.rejects(store.read())
     assert.equal(await store.save(FIRST), "unreadable")
+    assert.equal(await store.change("first", { name: "Janta" }), "unreadable")
+    assert.equal(await store.remove(FIRST), "unreadable")
     assert.equal(getStored(), stored)
   })
 }
@@ -109,11 +191,14 @@ for (const [problem, stored] of [
 for (const method of ["getItem", "setItem"] as const) {
   test(`rejects when the browser refuses ${method}`, async () => {
     const storage = {
-      ...createStorage(KEY),
+      ...createStorage(KEY, inFormat(FIRST)),
       [method]: () => {
         throw new Error("refused")
       },
     }
-    await assert.rejects(createLunchboxStore(() => storage).save(FIRST), /refused/)
+    const store = createLunchboxStore(() => storage)
+    await assert.rejects(store.save(FIRST), /refused/)
+    await assert.rejects(store.change("first", { name: "Janta" }), /refused/)
+    await assert.rejects(store.remove(FIRST), /refused/)
   })
 }

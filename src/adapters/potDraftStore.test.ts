@@ -39,6 +39,25 @@ test("the stored text has the version and the pot", async () => {
   )
 })
 
+test("the lunchbox it came from is stored at the end, and comes back", async () => {
+  const storage = createStorage(KEY)
+  const linked = { ...POT, foods: [CHICKEN], lunchboxId: "first" }
+  await createPotDraftStore(() => storage).save(linked)
+  assert.equal(
+    storage.getItem(KEY),
+    '{"version":1,"data":{"kcal":650,"kcalTyped":true,"proteinPerKcal":0.075,"foods":[{"id":"taco:410","grams":0,"locked":true,"moved":false,"base":0}],"lunchboxId":"first"}}'
+  )
+  assert.deepEqual(await createPotDraftStore(() => storage).read(), linked)
+})
+
+test("a draft stored before lunchboxes were linked opens, without the key", async () => {
+  const old = `{"version":1,"data":{"kcal":560,"kcalTyped":true,"proteinPerKcal":0.075,"foods":[{"id":"taco:3","grams":281.640625,"locked":false,"moved":true,"base":200}]}}`
+  const draft = await createPotDraftStore(() => createStorage(KEY, old)).read()
+  assert.deepEqual(draft, { kcal: 560, kcalTyped: true, proteinPerKcal: 0.075, foods: [RICE] })
+  assert.ok(draft)
+  assert.equal("lunchboxId" in draft, false)
+})
+
 for (const [problem, stored] of [
   ["broken JSON", '{"version":1,'],
   ["another version", JSON.stringify({ version: 2, data: POT })],
@@ -47,6 +66,7 @@ for (const [problem, stored] of [
   ["negative protein", inFormat({ ...POT, proteinPerKcal: -1 })],
   ["negative grams", inFormat({ ...POT, foods: [{ ...RICE, grams: -1 }] })],
   ["a negative base", inFormat({ ...POT, foods: [{ ...RICE, base: -1 }] })],
+  ["a link that is not an id", inFormat({ ...POT, lunchboxId: 7 })],
   ["a food with no lock", inFormat({ ...POT, foods: [{ ...RICE, locked: undefined }] })],
 ] as const) {
   test(`${problem} is a read error, and stays stored until the next save`, async () => {

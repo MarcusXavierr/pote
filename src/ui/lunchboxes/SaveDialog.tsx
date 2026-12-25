@@ -1,31 +1,29 @@
 import { useNavigate, useRouter } from "@tanstack/react-router"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import type { Food } from "../../core/domain/food"
 import type { Goals } from "../../core/domain/goals"
-import {
-  cleanName,
-  type LunchboxMeal,
-  MAX_NAME_LENGTH,
-  suggestMeal,
-} from "../../core/domain/lunchbox"
+import { type Lunchbox, type LunchboxMeal, suggestMeal } from "../../core/domain/lunchbox"
 import { getTotals } from "../../core/domain/pot"
 import { type PotDraft, toSavedPot } from "../../core/domain/potEditor"
 import { m } from "../../paraglide/messages.js"
 import { Button } from "../Button"
 import { Choice } from "../Choice"
 import { Dialog } from "../Dialog"
-import { Field } from "../Field"
 import { FoodSwatch } from "../FoodSwatch"
 import { formatWhole } from "../formatWhole"
 import { PotMiniature } from "../pot/PotMiniature"
 import { useToast } from "../Toast"
+import { describeFailure } from "./explainFailure"
 import { getMealName } from "./getMealName"
 import { getNamedFoods } from "./getNamedFoods"
 import { useNewLunchbox } from "./NewLunchbox"
 import { PotCalories, PotMacros } from "./PotNumbers"
+import { useLunchboxName } from "./useLunchboxName"
 import { useSaveLunchbox } from "./useLunchboxes"
 
 type SaveDialogProps = {
+  /** The one the pot came from, which is updated. Undefined for a new one. */
+  lunchbox: Lunchbox | undefined
   draft: PotDraft
   foods: ReadonlyMap<string, Food>
   /** Null when there are none. */
@@ -37,17 +35,27 @@ type SaveDialogProps = {
 
 const MEALS = ["lunch", "dinner", "any"] as const
 
+/**
+ * The lunchbox to update: the one from the opening, while the pot in the dialog comes from it. Another tab can put the
+ * pot of another lunchbox here, and it must not replace the one whose name is in the form.
+ */
+function useOriginal(lunchbox: Lunchbox | undefined, potLunchboxId: string | undefined) {
+  const [opened] = useState(lunchbox)
+  return opened?.id === potLunchboxId ? opened : undefined
+}
+
 /** Saves the pot as a lunchbox, with a name and a meal, and opens the page with all of them. */
-export function SaveDialog({ draft, foods, goals, onSaved, onClosed }: SaveDialogProps) {
-  const nameField = useRef<HTMLInputElement>(null)
+export function SaveDialog({ lunchbox, draft, foods, goals, onSaved, onClosed }: SaveDialogProps) {
   // One for each opening, so that a second tap or a second try never saves two.
-  const [id] = useState(() => crypto.randomUUID())
-  const [name, setName] = useState("")
-  const [showsMissing, setShowsMissing] = useState(false)
-  const [meal, setMeal] = useState<LunchboxMeal>(() => suggestMeal(draft.pot.kcal, goals))
+  const [newId] = useState(() => crypto.randomUUID())
+  const name = useLunchboxName(lunchbox?.name)
+  const [meal, setMeal] = useState<LunchboxMeal>(
+    () => lunchbox?.meal ?? suggestMeal(draft.pot.kcal, goals)
+  )
   // While it is saved the pot is emptied, and the dialog still shows the one that it sent.
   const [sent, setSent] = useState<PotDraft>()
-  const { pot } = sent ?? draft
+  const { pot, lunchboxId } = sent ?? draft
+  const original = useOriginal(lunchbox, lunchboxId)
   const namedFoods = getNamedFoods(pot, foods)
   const saveLunchbox = useSaveLunchbox()
   const [, setNewId] = useNewLunchbox()
@@ -55,46 +63,38 @@ export function SaveDialog({ draft, foods, goals, onSaved, onClosed }: SaveDialo
   const navigate = useNavigate()
   const router = useRouter()
 
-  // `Dialog` already opened, with the focus on its X.
+  // `Dialog` already opened, with the focus on its X. It stays there when the form comes filled in, because the
+  // keyboard of a phone would cover it.
+  const { input } = name
   useEffect(() => {
-    nameField.current?.focus()
+    if (input.current?.value === "") input.current.focus()
     void router.preloadRoute({ to: "/marmitas" })
-  }, [router])
+  }, [input, router])
 
   async function save() {
     if (sent) return
-    const cleaned = cleanName(name)
-    if (!cleaned) {
-      setShowsMissing(true)
-      nameField.current?.focus()
-      return
-    }
+    const typedName = name.getName()
+    if (!typedName) return
     setSent(draft)
-    const result = await saveLunchbox
-      .mutateAsync({
-        id,
-        name: cleaned,
-        meal,
-        savedAt: new Date().toISOString(),
-        lastUsedAt: null,
-        pot: toSavedPot(draft),
-      })
-      .catch(() => "failed" as const)
-    if (result !== "saved") {
+    const result = await saveLunchbox(
+      { name: typedName, meal, pot: toSavedPot(draft) },
+      { original, newId }
+    ).catch(() => "refused" as const)
+    if (result === "refused" || result === "unreadable") {
       setSent(undefined)
-      const message = result === "failed" ? m.save_failed() : m.lunchboxes_unreadable()
-      showToast({ tone: "error", message })
+      showToast({ tone: "error", message: describeFailure(result) })
       return
     }
-    setNewId(id)
+    if (result === "created") setNewId(newId)
     onSaved()
     // The dialog stays open until the page changes.
     await navigate({ to: "/marmitas" })
   }
 
+  const label = original ? m.lunchbox_update() : m.lunchbox_save()
   return (
     <Dialog
-      title={m.lunchbox_save()}
+      title={label}
       action={
         <Button
           type="submit"
@@ -104,7 +104,7 @@ export function SaveDialog({ draft, foods, goals, onSaved, onClosed }: SaveDialo
           // Another tab can empty the pot meanwhile.
           disabled={getTotals(pot.foods).grams === 0}
         >
-          {m.lunchbox_save()}
+          {label}
         </Button>
       }
       onSubmit={save}
@@ -121,20 +121,7 @@ export function SaveDialog({ draft, foods, goals, onSaved, onClosed }: SaveDialo
           <PotMacros pot={pot} look="dialog" />
         </div>
       </div>
-      <Field
-        ref={nameField}
-        label={m.lunchbox_name()}
-        value={name}
-        onChange={(typed) => {
-          setName(typed)
-          setShowsMissing(false)
-        }}
-        help={m.lunchbox_name_hint()}
-        error={showsMissing ? m.lunchbox_name_missing() : undefined}
-        maxLength={MAX_NAME_LENGTH}
-        autoComplete="off"
-        className="mt-5 sm:mt-6"
-      />
+      <div className="mt-5 sm:mt-6">{name.field}</div>
       <div className="mt-5 sm:mt-6">
         <Choice
           legend={m.lunchbox_meal()}
