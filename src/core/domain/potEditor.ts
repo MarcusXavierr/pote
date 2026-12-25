@@ -32,6 +32,8 @@ export type PotEdit =
   /** Whole and above 0. */
   | { type: "typeKcal"; kcal: number }
   | { type: "undo" }
+  /** Empties the pot after it is saved. The only edit that "Desfazer" does not cover. */
+  | { type: "startOver" }
 
 export type PotEditor = {
   draft: PotDraft
@@ -49,6 +51,10 @@ export type PotEditor = {
 /** `goals` are the ones of now, which an empty pot follows. */
 export function editPot(editor: PotEditor, edit: PotEdit, goals: Goals | null): PotEditor {
   if (edit.type === "undo") return undo(editor)
+  if (edit.type === "startOver") {
+    const draft = { pot: startPot(goals), kcalTyped: false }
+    return { draft, past: [], changed: true, unreadable: false }
+  }
   const before = followGoals(editor.draft, goals)
   const { pot, problem: kind } = change(before.pot, edit)
   const problem = kind && ("id" in edit ? { kind, id: edit.id } : { kind })
@@ -72,7 +78,7 @@ function undo(editor: PotEditor): PotEditor {
   return { draft, past: editor.past.slice(0, -1), changed: true, unreadable: false }
 }
 
-function change(pot: Pot, edit: Exclude<PotEdit, { type: "undo" }>): PotChange {
+function change(pot: Pot, edit: Exclude<PotEdit, { type: "undo" | "startOver" }>): PotChange {
   switch (edit.type) {
     case "add": {
       const isThere = pot.foods.some(({ food }) => food.id === edit.food.id)

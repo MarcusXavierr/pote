@@ -23,10 +23,10 @@ export function PotMiniature({ foods, className }: PotMiniatureProps) {
             const place = places[index]
             return (
               place && (
-                <div key={id} className="absolute p-0.5" style={toPlace(place)}>
-                  {/* The corners of the tokens are for larger things: here they would make every block a pill. */}
+                <div key={id} className="@container-size absolute p-0.5" style={toPlace(place)}>
+                  {/* The corners of the tokens are for larger things. A small block has smaller ones, or it would be a circle. */}
                   <div
-                    className="size-full rounded-[0.5rem]"
+                    className="size-full rounded-[min(0.5rem,28cqmin)]"
                     style={{ background: `var(--food-${swatch})` }}
                   />
                 </div>

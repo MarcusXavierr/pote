@@ -8,6 +8,7 @@ import {
 import type { ReactNode } from "react"
 import { render } from "vitest-browser-react"
 import { AnimationProvider } from "./animation"
+import { NewLunchboxProvider } from "./lunchboxes/NewLunchbox"
 import { type Ports, PortsProvider } from "./ports"
 import { PotProvider } from "./pot/PotProvider"
 import { createQueryClient } from "./queryClient"
@@ -17,6 +18,10 @@ const EMPTY_PORTS: Ports = {
   goalsStore: { read: async () => null, save: async () => {} },
   foodCatalog: { sources: [], load: async () => [] },
   potDraftStore: { read: async () => null, save: async () => {} },
+  lunchboxStore: {
+    read: async () => ({ lunchboxes: [], damaged: 0 }),
+    save: async () => "saved",
+  },
 }
 
 /** Only for the links to have an address: the screen is what the test gives, and not a page. */
@@ -34,7 +39,9 @@ export function renderWithPorts(screen: ReactNode, ports: Partial<Ports>) {
         <PortsProvider ports={{ ...EMPTY_PORTS, ...ports }}>
           <AnimationProvider>
             <ToastProvider>
-              <PotProvider>{screen}</PotProvider>
+              <PotProvider>
+                <NewLunchboxProvider>{screen}</NewLunchboxProvider>
+              </PotProvider>
             </ToastProvider>
           </AnimationProvider>
         </PortsProvider>

@@ -3,11 +3,10 @@ import { flushSync } from "react-dom"
 import type { Food } from "../../core/domain/food"
 import { searchFoods } from "../../core/domain/searchFoods"
 import { m } from "../../paraglide/messages.js"
-import { Button } from "../Button"
 import { SearchField } from "../Field"
 import { formatWhole } from "../formatWhole"
-import { Notice } from "../Notice"
 import { FoodResults, LoadingFoodResults, type PotOfSearch } from "./FoodResults"
+import { FoodsFailed } from "./FoodsFailed"
 import { useFoods } from "./useFoods"
 
 type FoodSearchProps = {
@@ -71,17 +70,7 @@ export function FoodSearch({ pot }: FoodSearchProps) {
       <output className={found?.length === 0 ? "text-support text-ink-muted px-4" : "sr-only"}>
         {found ? describeCount(found.length) : added}
       </output>
-      {isError && (
-        <Notice
-          action={
-            <Button variant="raised" onClick={tryAgain}>
-              {m.foods_try_again()}
-            </Button>
-          }
-        >
-          {m.foods_failed()}
-        </Notice>
-      )}
+      {isError && <FoodsFailed onTryAgain={tryAgain} />}
       {isPending && matches && <LoadingFoodResults />}
       {/* The key opens the first result of each new search. */}
       {found && found.length > 0 && (

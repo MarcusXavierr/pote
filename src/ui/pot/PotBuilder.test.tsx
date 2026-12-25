@@ -3,9 +3,11 @@ import { page } from "vitest/browser"
 import type { Food } from "../../core/domain/food"
 import { DEFAULT_GOALS } from "../../core/domain/goals"
 import type { SavedPot } from "../../core/domain/potEditor"
-import { createSlow, expectEasyToTouch, expectEnoughContrast, returnToTab } from "../testing"
+import { createLunchboxes } from "../lunchboxes/testLunchboxes"
+import { createSlow, expectEasyToTouch, expectEnoughContrast, press, returnToTab } from "../testing"
 import {
   add,
+  createSaved,
   createStore,
   getAdd,
   getGrams,
@@ -219,6 +221,74 @@ describe("the limits", () => {
   })
 })
 
+describe("saving the pot as a lunchbox", () => {
+  const save = page
+    .getByRole("region", { name: "Calorias do pote" })
+    .getByRole("button", { name: "Salvar marmita", exact: true })
+  const dialog = page.getByRole("dialog", { name: "Salvar marmita" })
+  const name = dialog.getByRole("textbox", { name: "Nome da marmita" })
+  const submit = dialog.getByRole("button", { name: "Salvar marmita", exact: true })
+  const closeButton = dialog.getByRole("button", { name: "Fechar", exact: true }).first()
+
+  test("a number still being typed is applied first, and what did not fit is explained", async () => {
+    const lunchboxStore = createLunchboxes()
+    await openBuilder({ lunchboxStore })
+    await type(kcal, "560")
+    await add(CHICKEN, RICE, BEANS)
+    await getGrams(CHICKEN).fill("400")
+    await save.click()
+    await expect.element(dialog.getByText("352 g", { exact: true })).toBeVisible()
+    await expect.element(dialog.getByText("0 g", { exact: true })).toHaveLength(2)
+    await expect.element(toast).toMatchTextContent("O máximo que cabe é 352 g.")
+    expect(dialog.element().contains(toast.element())).toBe(true)
+    expect(lunchboxStore.saved).toEqual([])
+  })
+
+  test("needs a pot that weighs something", async () => {
+    await openBuilder()
+    await expect.element(save).toBeDisabled()
+    await add(CHICKEN, RICE)
+    await expect.element(save).toBeEnabled()
+    // A food at 0 g, locked and alone.
+    await type(getGrams(CHICKEN), "0")
+    await getLock(CHICKEN).click()
+    await getRemove(RICE).click()
+    await expect.element(getGrams(CHICKEN)).toHaveValue("0")
+    await expect.element(save).toBeDisabled()
+    await expectEnoughContrast()
+  })
+
+  test("leaves an empty pot with the suggested calories, and nothing to undo", async () => {
+    await openBuilder()
+    await type(kcal, "800")
+    await add(CHICKEN, RICE)
+    await save.click()
+    await name.fill("Frango")
+    await submit.click()
+    await expect.element(page.getByText(EMPTY)).toBeVisible()
+    await expect.element(kcal).toHaveValue("650")
+    await expect.element(undo).toHaveAttribute("aria-disabled", "true")
+  })
+
+  test("a tap while the dialog closes opens a clean one", async () => {
+    await openBuilder({ potDraftStore: createStore(createSaved([[RICE, 508]])) })
+    await save.click()
+    await name.fill("Frango")
+    press(closeButton)
+    const closing = document.querySelector("dialog")
+    // It stops halfway.
+    await expect.poll(() => closing?.open).toBe(false)
+    const movement = closing?.getAnimations({ subtree: true }) ?? []
+    for (const animation of movement) animation.pause()
+    expect(movement).not.toHaveLength(0)
+    await save.click()
+    await expect.element(name).toHaveValue("")
+    for (const animation of movement) animation.finish()
+    await expect.element(name).toHaveFocus()
+    expect(document.querySelectorAll("dialog")).toHaveLength(1)
+  })
+})
+
 describe("the calories card", () => {
   test("starts with the calories of the goals", async () => {
     await openBuilder(withGoals({ ...DEFAULT_GOALS, dailyKcal: 3000 }))
@@ -248,11 +318,11 @@ describe("the calories card", () => {
     await expectEnoughContrast()
   })
 
-  test("fiber that nobody measured makes the total a minimum", async () => {
+  test("fiber that nobody measured is said in the food, and the total has only the others", async () => {
     await openBuilder()
     await add(RICE, LONG)
     const fiber = page.getByRole("definition").nth(3)
-    await expect.element(fiber).toMatchTextContent(/^pelo menos [\d,]+ g$/)
+    await expect.element(fiber).toMatchTextContent(/^[\d,]+ g$/)
     await expect.element(rows.filter({ hasText: LONG.name })).toMatchTextContent("fibra sem dado")
   })
 
