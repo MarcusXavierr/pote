@@ -7,7 +7,10 @@ import {
   createSlow,
   expectEasyToTouch,
   expectEnoughContrast,
+  holdMotion,
+  nextFrame,
   preferReducedMotion,
+  watchFrames,
 } from "../testing"
 import { FoodSearch } from "./FoodSearch"
 
@@ -141,6 +144,7 @@ describe("the results", () => {
   })
 
   test("the tapped line stays under the finger in every frame, at the middle and the end", async () => {
+    holdMotion()
     await searchIn(createRices(20), "arroz")
     await expect.element(getLine("Arroz número 20")).toBeInTheDocument()
     for (const [number, scroll] of [
@@ -158,6 +162,7 @@ describe("the results", () => {
   })
 
   test("the last line stays under the finger when the page gets shorter", async () => {
+    holdMotion()
     const tall = createFood(`Arroz ${"com um nome bem comprido ".repeat(8)}`)
     await searchIn([tall, ...createRices(19)], "arroz")
     await expect.element(getLine("Arroz número 19")).toBeInTheDocument()
@@ -167,6 +172,7 @@ describe("the results", () => {
   })
 
   test("fast taps redirect the movement, and only the last line ends open", async () => {
+    holdMotion()
     await searchIn(createRices(20), "arroz")
     await expect.element(getLine("Arroz número 20")).toBeInTheDocument()
     scrollToLine(9)
@@ -185,6 +191,7 @@ describe("the results", () => {
   })
 
   test("a tap in the middle of a movement goes on from what is on the screen", async () => {
+    holdMotion()
     await searchIn(createRices(20), "arroz")
     await expect.element(getLine("Arroz número 20")).toBeInTheDocument()
     scrollToLine(9)
@@ -196,8 +203,9 @@ describe("the results", () => {
     for (let tap = 0; tap < 3; tap++) {
       const left = getNameLeft()
       await watchTap(button, 1)
-      expect(Math.abs(getNameLeft() - left)).toBeLessThan(4)
-      await afterPaint()
+      expect(Math.abs(getNameLeft() - left)).toBeLessThan(0.5)
+      await nextFrame(50)
+      expect(Math.abs(getNameLeft() - left)).toBeGreaterThan(2)
     }
   })
 
@@ -213,6 +221,7 @@ describe("the results", () => {
 
   test("nothing moves for people who prefer less motion", async () => {
     await preferReducedMotion()
+    holdMotion()
     await searchIn(createRices(20), "arroz")
     await expect.element(getLine("Arroz número 20")).toBeInTheDocument()
     scrollToLine(9)
@@ -328,18 +337,21 @@ const getButton = (number: number) => {
 const scrollToLine = (number: number) =>
   window.scrollBy(0, getButton(number).getBoundingClientRect().top - 200)
 
-/** The height of the line in each frame after a tap, and how far it went from the finger. */
+/** The height of the line in each frame after a tap, and how far it went from the finger. Needs `holdMotion`. */
 async function watchTap(button: HTMLElement, frames: number) {
   const { top } = button.getBoundingClientRect()
-  const heights: number[] = []
-  let shift = 0
   button.click()
-  for (let frame = 0; frame < frames; frame++) {
-    await afterPaint()
-    shift = Math.max(shift, Math.abs(button.getBoundingClientRect().top - top))
-    heights.push(button.closest("li")?.getBoundingClientRect().height ?? 0)
+  const seen = await watchFrames(
+    () => ({
+      height: button.closest("li")?.getBoundingClientRect().height ?? 0,
+      shift: Math.abs(button.getBoundingClientRect().top - top),
+    }),
+    frames
+  )
+  return {
+    heights: seen.map(({ height }) => height),
+    shift: Math.max(...seen.map(({ shift }) => shift)),
   }
-  return { heights, shift }
 }
 
 function expectGradual(heights: number[]) {

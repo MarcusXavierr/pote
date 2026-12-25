@@ -1,4 +1,5 @@
 import axe from "axe-core"
+import { frameData, MotionGlobalConfig, processFrame } from "motion/react"
 import { expect, onTestFinished } from "vitest"
 import { cdp, type Locator } from "vitest/browser"
 
@@ -46,6 +47,35 @@ export const afterPaint = () =>
       port2.postMessage(null)
     })
   })
+
+/**
+ * Until the end of the test, animations only move with `nextFrame`. A slow computer then sees the same frames as a
+ * fast one. CSS transitions keep the clock of the browser.
+ */
+export function holdMotion() {
+  onTestFinished(() => {
+    MotionGlobalConfig.useManualTiming = false
+  })
+  MotionGlobalConfig.useManualTiming = true
+  processFrame(performance.now())
+}
+
+/** Shows the animations `ms` later. With 0, it shows where they start. Needs `holdMotion`. */
+export async function nextFrame(ms = 1000 / 60) {
+  processFrame(frameData.timestamp + ms)
+  await afterPaint()
+}
+
+/** What `measure` gives where the animations start, and then in each frame. Needs `holdMotion`. */
+export async function watchFrames<T>(measure: () => T, frames = 30): Promise<T[]> {
+  await nextFrame(0)
+  const seen = [measure()]
+  for (let frame = 1; frame < frames; frame++) {
+    await nextFrame()
+    seen.push(measure())
+  }
+  return seen
+}
 
 async function emulateReducedMotion(value: "reduce" | "") {
   await cdp().send("Emulation.setEmulatedMedia", {

@@ -91,7 +91,9 @@ test("on a touch screen, a line does not take the color of the mouse", async ({
   // A phone keeps the hover after a tap. A tap here does not, so the pointer stays on the line.
   await line.hover()
   expect(await line.evaluate((element) => element.matches(":hover"))).toBe(true)
-  // Longer than the transition of the color.
-  await page.waitForTimeout(400)
+  // The color it would end with, and not one from the start of its transition.
+  await line.locator("..").evaluate((element) => {
+    for (const transition of element.getAnimations()) transition.finish()
+  })
   await expect(line.locator("..")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
 })
