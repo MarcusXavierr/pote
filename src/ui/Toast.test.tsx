@@ -6,7 +6,7 @@ import { expectEasyToTouch, expectEnoughContrast } from "./testing"
 import { ToastProvider, useToast } from "./Toast"
 
 const DELETED = "Marmita excluída."
-const NOT_SAVED = "Não deu pra salvar. Tenta de novo."
+const NOT_SAVED = "Não deu pra salvar. Tente de novo."
 
 const deleteButton = page.getByRole("button", { name: "Excluir" })
 const failButton = page.getByRole("button", { name: "Mostrar erro" })

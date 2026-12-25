@@ -1,76 +1,46 @@
 import { describe, expect, onTestFinished, test, vi } from "vitest"
-import { page, userEvent } from "vitest/browser"
+import { page } from "vitest/browser"
 import type { Food } from "../../core/domain/food"
 import { DEFAULT_GOALS, type Goals } from "../../core/domain/goals"
 import type { SavedPot } from "../../core/domain/potEditor"
-import type { PotDraftStore } from "../../core/ports/PotDraftStore"
-import type { Ports } from "../ports"
-import { renderWithPorts } from "../renderWithPorts"
 import { createSlow, expectEasyToTouch, expectEnoughContrast, returnToTab } from "../testing"
-import { PotBuilder } from "./PotBuilder"
+import {
+  add,
+  createStore,
+  getAdd,
+  getGrams,
+  getInPot,
+  getLess,
+  getLock,
+  getMore,
+  getRemove,
+  kcal,
+  list,
+  openBuilder,
+  search,
+  toast,
+  type,
+  undo,
+} from "./testBuilder"
 import { BEANS, CHICKEN, FOODS, LONG, RICE } from "./testFoods"
 
-const EMPTY = "Seu pote tá vazio. Busca um alimento pra começar."
+const EMPTY = "Seu pote tá vazio. Busque um alimento pra começar."
 const DIVIDING = "Conforme você põe alimentos, os gramas se dividem sozinhos."
 const ADJUSTING = "Mudou um? Os outros se ajustam pra manter as calorias."
 const LOCKED_FULL = "Os travados já usam todas as calorias."
 const UNREADABLE = "Não deu pra ler seu pote salvo."
 
-const kcal = page.getByRole("textbox", { name: "Calorias do pote" })
-const search = page.getByRole("searchbox", { name: "Buscar alimento" })
 const searchTitle = page.getByRole("heading", { name: "Adicionar ao pote" })
-const list = page.getByRole("region", { name: "No pote" })
 const listTitle = page.getByRole("heading", { name: "No pote" })
 const rows = list.getByRole("listitem")
-const undo = page.getByRole("button", { name: "Desfazer" })
-const toast = page.getByRole("alert")
-
-const getGrams = ({ name }: Food) => page.getByRole("textbox", { name: `Gramas de ${name}` })
-const getLock = ({ name }: Food) => page.getByRole("button", { name: `Fixo: ${name}` })
-const getRemove = ({ name }: Food) => page.getByRole("button", { name: `Tirar ${name} do pote` })
-const getLess = ({ name }: Food) => page.getByRole("button", { name: `Menos 5 g de ${name}` })
-const getMore = ({ name }: Food) => page.getByRole("button", { name: `Mais 5 g de ${name}` })
-const getAdd = ({ name }: Food) => page.getByRole("button", { name: `Pôr no pote: ${name}` })
-const getInPot = ({ name }: Food) => page.getByRole("button", { name: `No pote: ${name}` })
-
 /** What takes the focus when the search shows a food of the pot. */
 const getRow = ({ id }: Food) => list.element().querySelector<HTMLElement>(`[data-food="${id}"]`)
 
-function createStore(stored: SavedPot | null = null): PotDraftStore {
-  let saved = stored
-  return {
-    read: async () => saved,
-    save: async (pot) => {
-      saved = pot
-    },
-  }
-}
-
 const failToSave = () => Promise.reject(new Error("full"))
-
-async function openBuilder(ports: Partial<Ports> = {}, foods: Food[] = FOODS) {
-  await renderWithPorts(<PotBuilder />, {
-    foodCatalog: { sources: [], load: async () => foods },
-    ...ports,
-  })
-}
 
 const withGoals = (goals: Goals) => ({
   goalsStore: { read: async () => goals, save: async () => {} },
 })
-
-async function add(...foods: Food[]) {
-  for (const food of foods) {
-    await search.fill(food.name)
-    await getAdd(food).click()
-    await expect.element(getGrams(food)).toBeInTheDocument()
-  }
-}
-
-async function type(field: typeof kcal, text: string) {
-  await field.fill(text)
-  await userEvent.keyboard("{Enter}")
-}
 
 /** The foods in the order of the list, with their grams. */
 async function expectPot(expected: readonly (readonly [Food, number])[]) {
@@ -188,7 +158,7 @@ describe("the limits", () => {
     ])
     await expect
       .element(toast)
-      .toMatchTextContent("O máximo que cabe é 409 g. Pra pôr mais, aumenta as calorias.")
+      .toMatchTextContent("O máximo que cabe é 409 g. Pra pôr mais, aumente as calorias.")
     await expect.element(getLess(BEANS)).toHaveAttribute("aria-disabled", "true")
     await expect.element(getMore(CHICKEN)).toHaveAttribute("aria-disabled", "true")
   })
@@ -245,7 +215,7 @@ describe("the limits", () => {
     await getLock(CHICKEN).click()
     await expect.element(page.getByText(LOCKED_FULL)).toBeVisible()
     await type(kcal, "800")
-    const line = page.getByText("Os alimentos somam 650 kcal. Põe mais um ou destrava.")
+    const line = page.getByText("Os alimentos somam 650 kcal. Ponha mais um ou destrave.")
     await expect.element(line).toBeVisible()
     await expect.element(kcal).toHaveValue("800")
     await expectEnoughContrast()
@@ -569,7 +539,7 @@ describe("the saved pot", () => {
     await openBuilder({ potDraftStore: store })
     const closeToast = toast.getByRole("button", { name: "Fechar" })
     await add(CHICKEN)
-    await expect.element(toast).toMatchTextContent("Não deu pra salvar. Tenta de novo.")
+    await expect.element(toast).toMatchTextContent("Não deu pra salvar. Tente de novo.")
     await closeToast.click()
     await getLock(CHICKEN).click()
     await expect.element(getLock(CHICKEN)).toHaveAttribute("aria-pressed", "true")

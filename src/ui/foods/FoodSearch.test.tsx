@@ -40,7 +40,7 @@ const RICES = [WHITE, BROWN, JAPANESE]
 const createRices = (count: number) =>
   Array.from({ length: count }, (_, index) => createFood(`Arroz número ${index + 1}`))
 
-const NONE = "Nenhum alimento com esse nome. Tenta outro jeito de escrever."
+const NONE = "Nenhum alimento com esse nome. Tente outro jeito de escrever."
 const FAILED = "Não deu pra carregar os alimentos."
 
 const field = page.getByRole("searchbox", { name: "Buscar alimento" })

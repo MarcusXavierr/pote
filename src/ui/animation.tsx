@@ -9,9 +9,12 @@ const EXIT = [0.3, 0, 1, 1] as const
 const getSeconds = (milliseconds: number) =>
   (window.matchMedia("(width < 40rem)").matches ? milliseconds * 0.8 : milliseconds) / 1000
 
-/** The two transitions of the site. Only in the browser. */
+/** The transitions of the site. Only in the browser. */
+export const getMoveTransition = () => ({ duration: getSeconds(280), ease: MOVE })
 export const getEnterTransition = () => ({ duration: getSeconds(220), ease: MOVE })
 export const getExitTransition = () => ({ duration: getSeconds(150), ease: EXIT })
+/** For what enters where the others first have to make room. */
+export const getLateEnterTransition = () => ({ ...getEnterTransition(), delay: getSeconds(60) })
 
 /**
  * Goes around each page that animates, and not around the app, so the other pages do not download Motion.

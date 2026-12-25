@@ -20,6 +20,8 @@ export type PotView =
       /** There is a saved pot that could not be read, and this empty one did not replace it yet. */
       unreadable: boolean
       canUndo: boolean
+      /** The `key` of what animates the edits, so that another pot that opens in its place appears still. */
+      opening: number
       edit: (edit: PotEdit) => void
     }
 
@@ -28,7 +30,7 @@ export type PotView =
  * Back restores a page that was left before the last change, the saved one opens again without the history.
  */
 export function usePot(): PotView {
-  const { editor, dispatch } = usePotEditor()
+  const { editor, opening, dispatch } = usePotEditor()
   const unopened = useUnopenedPot()
   const saved = unopened?.saved
   const savedGoals = useGoals()
@@ -56,6 +58,7 @@ export function usePot(): PotView {
     foods,
     unreadable: editor.unreadable,
     canUndo: editor.past.length > 0,
+    opening,
     edit: (edit) => dispatch({ type: "edit", edit, goals }),
   }
 }

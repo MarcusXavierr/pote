@@ -32,6 +32,8 @@ type PotState = {
   editor: PotEditor | null
   /** The one in the query that this page opened or saved. Another one there comes from another page. */
   stored: StoredPot
+  /** Changes when a saved pot opens, and not when the person edits it. */
+  opening: number
 }
 
 type PotAction =
@@ -48,7 +50,11 @@ const PotContext = createContext<PotContextValue | null>(null)
  * lose them. It saves each change, and shows what an edit ran into. Screens use `usePot`.
  */
 export function PotProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reduce, { editor: null, stored: undefined })
+  const [state, dispatch] = useReducer(reduce, {
+    editor: null,
+    stored: undefined,
+    opening: 0,
+  })
   const { editor } = state
   const queryClient = useQueryClient()
   const { potDraftStore } = usePorts()
@@ -95,7 +101,7 @@ export function usePotEditor() {
 function reduce(state: PotState, action: PotAction): PotState {
   switch (action.type) {
     case "open":
-      return { editor: action.editor, stored: action.stored }
+      return { editor: action.editor, stored: action.stored, opening: state.opening + 1 }
     case "saved":
       return { ...state, stored: action.stored }
     case "edit": {

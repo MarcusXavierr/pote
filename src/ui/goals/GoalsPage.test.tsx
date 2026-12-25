@@ -519,7 +519,7 @@ describe("saving", () => {
     await save.click()
     await expect
       .element(page.getByRole("alert"))
-      .toMatchTextContent("Não deu pra salvar. Tenta de novo.")
+      .toMatchTextContent("Não deu pra salvar. Tente de novo.")
     await expect.element(day).toHaveValue("1800")
     await expect.element(cancel).toBeEnabled()
   })

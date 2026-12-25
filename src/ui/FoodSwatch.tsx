@@ -13,6 +13,6 @@ export const FoodSwatch = ({ swatch, className }: FoodSwatchProps) => (
     aria-hidden="true"
     data-swatch
     style={{ background: `var(--food-${swatch})` }}
-    className={`rounded-sm ${PALE.has(swatch) ? "inset-ring inset-ring-ink/15" : ""} ${className}`}
+    className={`rounded-[min(var(--radius-sm),33%)] ${PALE.has(swatch) ? "inset-ring inset-ring-ink/15" : ""} ${className}`}
   />
 )

@@ -2,9 +2,10 @@ import { useRef } from "react"
 import { FoodSearch } from "../foods/FoodSearch"
 import { CaloriesCard, LoadingCaloriesCard } from "./CaloriesCard"
 import { LoadingPotList, PotList } from "./PotList"
+import { LoadingPotPanel, PotPanel } from "./PotPanel"
 import { usePot } from "./usePot"
 
-/** The page where a pot is built: its calories, the search and the foods in it. */
+/** The page where a pot is built: its drawing, its calories, the search and the foods in it. */
 export function PotBuilder() {
   const view = usePot()
   const list = useRef<HTMLDivElement>(null)
@@ -22,11 +23,22 @@ export function PotBuilder() {
 
   return (
     <>
-      {isReady ? (
-        <CaloriesCard pot={view.pot} onTypeKcal={(kcal) => view.edit({ type: "typeKcal", kcal })} />
-      ) : (
-        <LoadingCaloriesCard />
-      )}
+      <div className="grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1.11fr)_minmax(0,1fr)]">
+        {isReady ? (
+          <>
+            <PotPanel key={view.opening} pot={view.pot} foods={view.foods} />
+            <CaloriesCard
+              pot={view.pot}
+              onTypeKcal={(kcal) => view.edit({ type: "typeKcal", kcal })}
+            />
+          </>
+        ) : (
+          <>
+            <LoadingPotPanel />
+            <LoadingCaloriesCard />
+          </>
+        )}
+      </div>
       <div className="mt-7 grid grid-cols-1 gap-7 lg:grid-cols-[minmax(21.5rem,3fr)_minmax(0,7fr)]">
         <FoodSearch
           pot={
@@ -42,6 +54,7 @@ export function PotBuilder() {
         <div ref={list}>
           {isReady ? (
             <PotList
+              key={view.opening}
               pot={view.pot}
               foods={view.foods}
               unreadable={view.unreadable}

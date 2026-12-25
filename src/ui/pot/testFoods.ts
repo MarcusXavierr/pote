@@ -28,6 +28,20 @@ export const BEANS = createFood({
   swatch: "lentil",
   per100g: { kcal: 76, protein: 4.8, carbs: 13.6, fat: 0.5, fiber: 8.5 },
 })
+export const BROCCOLI = createFood({
+  id: "taco:100",
+  name: "Brócolis, cozido",
+  group: "vegetable",
+  swatch: "greens",
+  per100g: { kcal: 25, protein: 2.1, carbs: 4.4, fat: 0.5, fiber: 3.4 },
+})
+export const CARROT = createFood({
+  id: "taco:109",
+  name: "Cenoura, cozida",
+  group: "vegetable",
+  swatch: "carrot",
+  per100g: { kcal: 30, protein: 0.8, carbs: 6.7, fat: 0.2, fiber: 2.6 },
+})
 /** Nobody measured its fiber, and its name is as long as they get. */
 export const LONG = createFood({
   id: "test:long",
@@ -37,4 +51,4 @@ export const LONG = createFood({
   per100g: { kcal: 596, protein: 0, carbs: 0, fat: 67.4, fiber: null },
 })
 
-export const FOODS = [CHICKEN, RICE, BEANS, LONG]
+export const FOODS = [CHICKEN, RICE, BEANS, BROCCOLI, CARROT, LONG]
