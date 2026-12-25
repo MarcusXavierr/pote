@@ -1,36 +1,36 @@
 import { describe, expect, test } from "vitest"
-import { page } from "vitest/browser"
 import type { Food } from "../../core/domain/food"
-import type { SavedPot } from "../../core/domain/potEditor"
-import { renderWithPorts } from "../renderWithPorts"
-import { afterPaint, holdMotion, nextFrame, preferReducedMotion, watchFrames } from "../testing"
-import { PotBuilder } from "./PotBuilder"
-import { BEANS, CHICKEN, FOODS, LONG, RICE } from "./testFoods"
+import {
+  afterPaint,
+  expectSlide,
+  holdMotion,
+  nextFrame,
+  preferReducedMotion,
+  press,
+  returnToTab,
+  watchFrames,
+} from "../testing"
+import {
+  createSaved,
+  createStore,
+  getAdd,
+  getRemove,
+  openBuilder,
+  search,
+  undo,
+} from "./testBuilder"
+import { BEANS, CHICKEN, LONG, RICE } from "./testFoods"
 
-const SAVED: SavedPot = {
-  kcal: 650,
-  kcalTyped: false,
-  proteinPerKcal: 0.075,
-  foods: [BEANS, RICE, CHICKEN].map(({ id }) => ({
-    id,
-    grams: 100,
-    locked: false,
-    moved: false,
-    base: 100,
-  })),
-}
-
-const undo = page.getByRole("button", { name: "Desfazer" })
-const search = page.getByRole("searchbox")
-const getRemove = ({ name }: Food) => page.getByRole("button", { name: `Tirar ${name} do pote` })
+const SAVED = createSaved([
+  [BEANS, 100],
+  [RICE, 100],
+  [CHICKEN, 100],
+])
 
 /** The pot with its animations held: they only move with `nextFrame` and `watchFrames`. */
-async function openPot() {
+async function openPot(store = createStore(SAVED)) {
   holdMotion()
-  await renderWithPorts(<PotBuilder />, {
-    foodCatalog: { sources: [], load: async () => FOODS },
-    potDraftStore: { read: async () => SAVED, save: async () => {} },
-  })
+  await openBuilder({ potDraftStore: store })
   await expect.element(getRemove(CHICKEN)).toBeInTheDocument()
   await afterPaint()
 }
@@ -53,31 +53,13 @@ const getTop = (food: Food) => {
 const getOpacity = (food: Food) =>
   Number(getComputedStyle(getRow(food).parentElement ?? getRow(food)).opacity)
 
-/** Without the waiting of a real click, which would miss the first frames. */
-function press(button: ReturnType<typeof getRemove>) {
-  const element = button.element()
-  if (element instanceof HTMLElement) element.click()
-}
-
-/** It starts at `from`, ends at the last value, and only goes in one direction, in small steps. */
-function expectSlide(tops: number[], from: number) {
-  const to = tops.at(-1) ?? Number.NaN
-  const direction = Math.sign(to - from)
-  const steps = tops.slice(1).map((top, index) => (top - (tops[index] ?? top)) * direction)
-  expect(Math.abs((tops[0] ?? Number.NaN) - from)).toBeLessThan(1)
-  expect(Math.min(...steps)).toBeGreaterThan(-0.5)
-  expect(Math.max(...steps)).toBeLessThan(Math.abs(to - from) / 2)
-  expect(new Set(tops.map(Math.round)).size).toBeGreaterThan(4)
-}
-
 describe("the rows", () => {
   test("make room for a new one, which fades in", async () => {
     await openPot()
     await search.fill(LONG.name)
-    const add = page.getByRole("button", { name: `Pôr no pote: ${LONG.name}` })
-    await expect.element(add).toBeInTheDocument()
+    await expect.element(getAdd(LONG)).toBeInTheDocument()
     const from = getTop(BEANS)
-    press(add)
+    press(getAdd(LONG))
     const seen = await watchFrames(() => ({ top: getTop(BEANS), opacity: getOpacity(LONG) }))
     expectSlide(
       seen.map(({ top }) => top),
@@ -154,26 +136,6 @@ describe("the rows", () => {
     expect(Math.abs(getRow(CHICKEN).getBoundingClientRect().top - top)).toBeLessThan(8)
     await watchFrames(() => null)
     expect(document.querySelectorAll("[data-food]")).toHaveLength(0)
-    await expect.element(page.getByText(/^Seu pote tá vazio/)).toBeVisible()
-  })
-
-  test("undoing the first one never shows the empty message over it", async () => {
-    holdMotion()
-    await renderWithPorts(<PotBuilder />, {
-      foodCatalog: { sources: [], load: async () => FOODS },
-    })
-    await search.fill(RICE.name)
-    await page.getByRole("button", { name: `Pôr no pote: ${RICE.name}` }).click()
-    await watchFrames(() => null)
-    press(undo)
-    const message = page.getByText(/^Seu pote tá vazio/)
-    const seen = await watchFrames(() => ({
-      hasRow: document.querySelector("[data-food]") !== null,
-      message: Number(getComputedStyle(message.element().parentElement ?? document.body).opacity),
-    }))
-    expect(seen[0]?.hasRow).toBe(true)
-    for (const { hasRow, message: opacity } of seen) if (hasRow) expect(opacity).toBeLessThan(0.1)
-    expect(seen.at(-1)).toEqual({ hasRow: false, message: 1 })
   })
 
   test("a loaded pot has no animation", async () => {
@@ -184,6 +146,17 @@ describe("the rows", () => {
       expect(getOpacity(food)).toBe(1)
       expect(getRow(food).closest("li")?.style.transform).toBe("")
     }
+  })
+
+  test("a pot that opens in the place of another one has no animation", async () => {
+    const store = createStore(SAVED)
+    await openPot(store)
+    await store.save(createSaved([[LONG, 100]]))
+    returnToTab()
+    await expect.element(getRemove(LONG)).toBeInTheDocument()
+    expect(document.querySelectorAll("[data-food]")).toHaveLength(1)
+    const opacities = await watchFrames(() => getOpacity(LONG))
+    expect(new Set(opacities)).toEqual(new Set([1]))
   })
 
   test("nothing moves for people who prefer less motion", async () => {

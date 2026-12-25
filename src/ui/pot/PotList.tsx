@@ -1,6 +1,6 @@
 import { AnimatePresence, useIsPresent } from "motion/react"
 import * as motion from "motion/react-m"
-import { type ReactNode, type Ref, useRef, useState } from "react"
+import { type ReactNode, type Ref, useRef } from "react"
 import type { Food } from "../../core/domain/food"
 import { getTotals, type Pot } from "../../core/domain/pot"
 import { getPotStatus, type PotEdit } from "../../core/domain/potEditor"
@@ -26,8 +26,6 @@ type PotListProps = {
 export function PotList({ pot, foods, unreadable, canUndo, onEdit }: PotListProps) {
   const title = useRef<HTMLHeadingElement>(null)
   const isEmpty = pot.foods.length === 0
-  const [hadFood, setHadFood] = useState(!isEmpty)
-  if (!isEmpty && !hadFood) setHadFood(true)
   const { list, box } = useSlidingRows<HTMLDivElement>(pot.foods.map(({ food }) => food.id))
   const rows = pot.foods.flatMap((item) => {
     const food = foods.get(item.food.id)
@@ -47,7 +45,7 @@ export function PotList({ pot, foods, unreadable, canUndo, onEdit }: PotListProp
       onUndo={canUndo ? () => onEdit({ type: "undo" }) : undefined}
     >
       {unreadable && <Notice>{m.pot_unreadable()}</Notice>}
-      <div ref={box} className={`relative ${WELL}`}>
+      <div ref={box} className={`relative ${WELL} ${isEmpty ? "" : "bg-surface-sunken"}`}>
         <ul ref={list} className="relative">
           <AnimatePresence initial={false}>
             {rows.map(({ item, food }) => (
@@ -63,24 +61,10 @@ export function PotList({ pot, foods, unreadable, canUndo, onEdit }: PotListProp
             ))}
           </AnimatePresence>
         </ul>
-        {isEmpty && (
-          // After the last food, it waits for that row to leave, or two texts would overlap.
-          <motion.div
-            initial={hadFood && { opacity: 0 }}
-            animate={{ opacity: 1, transition: getMessageTransition() }}
-          >
-            <EmptyMessage />
-          </motion.div>
-        )}
       </div>
     </ListFrame>
   )
 }
-
-const getMessageTransition = () => ({
-  ...getEnterTransition(),
-  delay: getExitTransition().duration,
-})
 
 /**
  * A row that enters from a little above and leaves the same way. The `<li>` is what slides to make room, and what
@@ -110,34 +94,25 @@ function Row({ children }: { children: ReactNode }) {
 export function LoadingPotList() {
   return (
     <ListFrame line={<WhileReading className="h-3.5 w-60">{m.pot_dividing()}</WhileReading>}>
-      <div className={WELL}>
-        <div className="noscript:block hidden">
-          <EmptyMessage />
-        </div>
-        <div className="noscript:hidden">
-          {["first", "second"].map((row) => (
-            <div key={row} className="p-1">
-              <div className="bg-surface flex items-center gap-3 rounded-md p-4">
-                <Placeholder className="size-9 flex-none" />
-                <div className="flex flex-1 flex-col gap-1.5">
-                  <Placeholder className="h-4 w-2/5" />
-                  <Placeholder className="h-3 w-3/5" />
-                </div>
+      <div className={`noscript:hidden bg-surface-sunken ${WELL}`}>
+        {["first", "second"].map((row) => (
+          <div key={row} className="p-1">
+            <div className="bg-surface flex items-center gap-3 rounded-md p-4">
+              <Placeholder className="size-9 flex-none" />
+              <div className="flex flex-1 flex-col gap-1.5">
+                <Placeholder className="h-4 w-2/5" />
+                <Placeholder className="h-3 w-3/5" />
               </div>
             </div>
-          ))}
-        </div>
+          </div>
+        ))}
       </div>
     </ListFrame>
   )
 }
 
 /** Each row has the other half of the space around it. */
-const WELL = "bg-surface-sunken @container/pot rounded-lg p-1"
-
-const EmptyMessage = () => (
-  <p className="text-body text-ink-muted px-4 py-12 text-center text-balance">{m.pot_empty()}</p>
-)
+const WELL = "@container/pot rounded-lg p-1"
 
 type ListFrameProps = {
   titleRef?: Ref<HTMLHeadingElement>

@@ -1,14 +1,15 @@
 import { expect, type Page, test } from "@playwright/test"
-import { collectBrowserErrors, getMenuLink, openMenu, SCREENS } from "./screens"
+import { collectBrowserErrors, getBox, getMenuLink, openMenu, SCREENS } from "./screens"
 
 const TEXTS = {
   "pt-BR": {
     kcal: "Calorias do pote",
-    empty: "Seu pote tá vazio. Busca um alimento pra começar.",
+    empty: "Seu pote tá vazio. Busque um alimento pra começar.",
     chicken: "Peito de frango sem pele, grelhado",
     rice: "Arroz branco, cozido",
     gramsOf: "Gramas de",
     locked: "Fixo:",
+    weight: "Peso do pote:",
   },
   en: {
     kcal: "Calories in the pot",
@@ -17,6 +18,7 @@ const TEXTS = {
     rice: "White rice, cooked",
     gramsOf: "Grams of",
     locked: "Locked:",
+    weight: "Weight of the pot:",
   },
 }
 
@@ -28,6 +30,9 @@ const getKcal = (page: Page, locale: Locale) =>
 const getGrams = (page: Page, locale: Locale, food: "chicken" | "rice") =>
   page.getByRole("textbox", { name: `${TEXTS[locale].gramsOf} ${TEXTS[locale][food]}` })
 
+const getBlock = (page: Page, name: string) =>
+  getBox(page.locator("[data-block]", { hasText: name }))
+
 async function add(page: Page, name: string) {
   await page.getByRole("searchbox").fill(name)
   await page.getByRole("button", { name: `Pôr no pote: ${name}`, exact: true }).click()
@@ -35,13 +40,28 @@ async function add(page: Page, name: string) {
 
 /** 1200 kcal with 300 g of rice, and the chicken locked. */
 async function expectPot(page: Page, locale: Locale) {
-  const { locked, chicken, rice } = TEXTS[locale]
+  const { locked, chicken, rice, weight } = TEXTS[locale]
   await expect(getKcal(page, locale)).toHaveValue("1200")
   await expect(getGrams(page, locale, "rice")).toHaveValue("300")
   await expect(getGrams(page, locale, "chicken")).toHaveValue("513")
   const getLock = (name: string) => page.getByRole("button", { name: `${locked} ${name}` })
   await expect(getLock(chicken)).toHaveAttribute("aria-pressed", "true")
   await expect(getLock(rice)).toHaveAttribute("aria-pressed", "false")
+
+  // The drawing, where the chicken is the heaviest and stays on the left.
+  await expect(page.getByText(`${weight} 813 g`)).toBeVisible()
+  await expect(page.locator("[data-block]")).toHaveCount(2)
+  // Again until it passes, because a change of the pot moves the blocks.
+  await expect(async () => {
+    const [chickenBox, riceBox] = [await getBlock(page, chicken), await getBlock(page, rice)]
+    expect(chickenBox.x + chickenBox.width).toBeLessThan(riceBox.x)
+    expect(chickenBox.width).toBeGreaterThan(riceBox.width)
+  }).toPass({ timeout: 5000 })
+  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }))
+  expect(scrollWidth).toBeLessThanOrEqual(clientWidth)
 }
 
 test("the pot survives a visit to the goals, a reload and the other language", async ({ page }) => {
@@ -84,8 +104,9 @@ test("a food that enters the pot ends up visible", async ({ page }) => {
   await page.goto("/")
   await add(page, TEXTS["pt-BR"].rice)
   const row = page.locator("[data-food]")
-  // It fades in, which needs the page's `AnimationProvider`.
+  // Both fade in, which needs the page's `AnimationProvider`.
   await expect(row.locator("..")).toHaveCSS("opacity", "1")
+  await expect(page.locator("[data-block]").locator("..")).toHaveCSS("opacity", "1")
 })
 
 test.describe("without JavaScript", () => {

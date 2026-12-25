@@ -12,7 +12,8 @@ export function expectEasyToTouch(targets: Locator[]) {
 
 /** Checks every text on the screen. */
 export async function expectEnoughContrast() {
-  // In the middle of a transition the colors are not the ones people read.
+  // In the middle of a movement the colors are not the ones people read, and one text can cover another.
+  await finishMotion()
   await Promise.allSettled(document.getAnimations().map((animation) => animation.finished))
   const { violations, incomplete, passes } = await axe.run(document.body, {
     runOnly: ["color-contrast"],
@@ -66,6 +67,15 @@ export async function nextFrame(ms = 1000 / 60) {
   await afterPaint()
 }
 
+/** Takes the animations that are running to their end. */
+async function finishMotion() {
+  const wasHeld = MotionGlobalConfig.useManualTiming
+  MotionGlobalConfig.useManualTiming = true
+  // The end of one can start another.
+  for (let second = 0; second < 3; second++) await nextFrame(1000)
+  MotionGlobalConfig.useManualTiming = wasHeld
+}
+
 /** What `measure` gives where the animations start, and then in each frame. Needs `holdMotion`. */
 export async function watchFrames<T>(measure: () => T, frames = 30): Promise<T[]> {
   await nextFrame(0)
@@ -75,6 +85,25 @@ export async function watchFrames<T>(measure: () => T, frames = 30): Promise<T[]
     seen.push(measure())
   }
   return seen
+}
+
+/** Without the waiting of a real click, which would miss the first frames. */
+export function press(button: Locator) {
+  const element = button.element()
+  if (element instanceof HTMLElement) element.click()
+}
+
+/** It starts at `from`, ends at the last value, and only goes in one direction, in small steps. */
+export function expectSlide(places: number[], from: number) {
+  const to = places.at(-1) ?? Number.NaN
+  const direction = Math.sign(to - from)
+  const steps = places
+    .slice(1)
+    .map((place, index) => (place - (places[index] ?? place)) * direction)
+  expect(Math.abs((places[0] ?? Number.NaN) - from)).toBeLessThan(1)
+  expect(Math.min(...steps)).toBeGreaterThan(-0.5)
+  expect(Math.max(...steps)).toBeLessThan(Math.abs(to - from) / 2)
+  expect(new Set(places.map(Math.round)).size).toBeGreaterThan(4)
 }
 
 async function emulateReducedMotion(value: "reduce" | "") {

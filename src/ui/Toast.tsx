@@ -93,7 +93,7 @@ function ToastCard({ id, toast, onClose }: ToastCardProps) {
       <p className="text-body flex-1 wrap-anywhere">{message}</p>
       <button
         type="button"
-        aria-label={m.toast_close()}
+        aria-label={m.close()}
         onClick={() => onClose(id)}
         className="text-toast-ink-muted hover:text-toast-ink flex size-11 flex-none items-center justify-center rounded-full transition-colors"
       >

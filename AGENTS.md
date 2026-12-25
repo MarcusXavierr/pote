@@ -65,6 +65,8 @@ Pages are prerendered at build time. Never read `localStorage` or `window` while
 
 The pot being edited lives in `PotProvider`, above the pages, with its history. A screen reads it with `usePot` and changes it only with `edit`. A new action is a new `PotEdit` in `potEditor.ts`, and "Desfazer" covers it.
 
+`layoutPot` in `src/core/domain` decides the place of each block in the drawing of the pot. `PotTray` is the large drawing, which animates and can be tapped, and `PotMiniature` is the small one, which works on a page without Motion.
+
 ### Saved data
 
 Copy the goals: `GoalsStore` (port), `goalsStore.ts` (adapter), `useGoals.ts` (hooks).
@@ -122,7 +124,7 @@ Tailwind v4. Colors are in `src/ui/styles/tokens.css`; type, radii and shadows a
 - Every number uses `tabular-nums` and `formatNumber`, which follows the language: `41,6 g` and `1920 kcal`, or `41.6 g` and `1920 kcal`, with no thousands separator in either language. Read what a person typed with `parseNumber`.
 - One primary button per screen. Touch targets are at least 44px. No text below `text-micro`.
 - White text on `brand` is 4.25:1, below the 4.5:1 minimum. The design system still lists this as open; `brand-strong` passes.
-- CSS handles hover, bars and page transitions. Motion is for the pot's compartments, the lines of a list and other layout animations: import the elements from `motion/react-m` and take the times from `src/ui/animation.tsx`, whose `AnimationProvider` goes around each page that animates and already respects `prefers-reduced-motion`.
+- CSS handles hover, bars and page transitions. Motion is for the pot's compartments, the lines of a list and other layout animations: import the elements from `motion/react-m` and take the times from `src/ui/animation.tsx`, whose `AnimationProvider` goes around each page that animates and already respects `prefers-reduced-motion`. The blocks of the pot animate places that `layoutPot` calculated, so they need neither `layout` nor `domMax`.
 - Paint a food with `FoodSwatch`, and write its calories and macros in a line with `FoodValues`.
 
 ## Decisions

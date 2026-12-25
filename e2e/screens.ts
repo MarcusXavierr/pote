@@ -10,6 +10,7 @@ type Screen = {
   path: string
   link: string
   heading: string
+  /** The first text of the page without JavaScript. */
   intro: string
   title: string
   description: string
@@ -21,7 +22,7 @@ export const SCREENS: Record<Locale, Record<ScreenName, Screen>> = {
       path: "/",
       link: "Montar",
       heading: "Seu pote de hoje",
-      intro: "Escolha os ingredientes e os gramas pra ver as calorias e os macros da marmita.",
+      intro: "Seu pote tá vazio. Busque um alimento pra começar.",
       title: "Pote · Monte sua marmita e veja as calorias",
       description:
         "Monte sua marmita escolhendo os ingredientes e os gramas, e veja calorias, proteína, carboidrato, gordura e fibra.",
@@ -50,7 +51,7 @@ export const SCREENS: Record<Locale, Record<ScreenName, Screen>> = {
       path: "/en",
       link: "Build",
       heading: "Your pot today",
-      intro: "Pick foods and grams to see the calories and macros in your lunchbox.",
+      intro: "Your pot is empty. Search for a food to start.",
       title: "Pote · Build your lunchbox and see the calories",
       description:
         "Build your lunchbox by picking foods and grams, and see calories, protein, carbs, fat and fiber.",

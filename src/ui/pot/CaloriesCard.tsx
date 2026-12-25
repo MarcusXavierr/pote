@@ -14,7 +14,7 @@ type CaloriesCardProps = {
   onTypeKcal: (kcal: number) => void
 }
 
-/** The calories of the pot, which are a field, with its weight and its nutrients. */
+/** The calories of the pot, which are a field, with its nutrients. */
 export function CaloriesCard({ pot, onTypeKcal }: CaloriesCardProps) {
   const field = useNumberDraft({
     // What was typed, and not the sum of the rounded grams, which can be 1 kcal away.
@@ -22,7 +22,7 @@ export function CaloriesCard({ pot, onTypeKcal }: CaloriesCardProps) {
     isValid: (typed) => typed >= 1 && typed <= MAX_KCAL,
     onCommit: onTypeKcal,
   })
-  const { grams, protein, carbs, fat, fiber, fiberIncomplete } = getTotals(pot.foods)
+  const { protein, carbs, fat, fiber, fiberIncomplete } = getTotals(pot.foods)
   return (
     <CardFrame
       kcal={
@@ -34,7 +34,6 @@ export function CaloriesCard({ pot, onTypeKcal }: CaloriesCardProps) {
           autoComplete="off"
         />
       }
-      weight={formatWhole(grams)}
       nutrients={{
         protein: formatWhole(protein),
         carbs: formatWhole(carbs),
@@ -54,8 +53,8 @@ export function LoadingCaloriesCard() {
       kcal={
         <>
           <p className="text-label text-ink-muted mb-2">{m.pot_kcal()}</p>
-          {/* As tall as the number with its line. */}
-          <p className="flex h-18 items-center lg:h-20">
+          {/* With the margin, as tall as the field. */}
+          <p className="mb-6 flex h-18 items-center lg:mb-6.5 lg:h-20">
             <WhileReading className="h-14 w-36">
               <span className="lg:text-kcal-hero text-[4rem] leading-none font-black tracking-[-0.03em] tabular-nums">
                 {formatWhole(startPot(null).kcal)}
@@ -67,7 +66,6 @@ export function LoadingCaloriesCard() {
           </p>
         </>
       }
-      weight={zero}
       nutrients={{ protein: zero, carbs: zero, fat: zero, fiber: zero }}
       fiberIncomplete={false}
     />
@@ -76,21 +74,16 @@ export function LoadingCaloriesCard() {
 
 type CardFrameProps = {
   kcal: ReactNode
-  weight: ReactNode
   nutrients: Record<"protein" | "carbs" | "fat" | "fiber", ReactNode>
   /** The fiber is a minimum, because nobody measured it in one of the foods. */
   fiberIncomplete: boolean
 }
 
-function CardFrame({ kcal, weight, nutrients, fiberIncomplete }: CardFrameProps) {
+function CardFrame({ kcal, nutrients, fiberIncomplete }: CardFrameProps) {
   return (
-    <section className="bg-surface shadow-card relative mt-7 grid gap-x-12 gap-y-4 rounded-xl p-5 sm:p-7 lg:grid-cols-2">
+    <section className="bg-surface shadow-card grid content-start gap-4 rounded-xl p-5 sm:p-7">
       <div>{kcal}</div>
-      <p className="text-label text-ink-brand absolute end-5 top-5 font-bold tabular-nums sm:end-7 sm:top-7">
-        <span className="sr-only">{m.pot_weight()} </span>
-        {weight} {m.unit_grams()}
-      </p>
-      <dl className="grid grid-cols-3 gap-2 lg:mt-9 lg:grid-cols-1">
+      <dl className="grid grid-cols-3 gap-2 lg:mt-2 lg:grid-cols-1">
         <Nutrient
           name={m.goals_protein()}
           dot="bg-macro-protein"
@@ -147,7 +140,7 @@ const Nutrient = ({ name, dot, look, prefix, children }: NutrientProps) => (
       <span aria-hidden="true" className={`hidden size-2 rounded-full lg:block ${dot}`} />
       {name}
     </dt>
-    <dd className="text-support lg:text-body lg:text-ink-muted font-bold tabular-nums">
+    <dd className="text-support lg:text-body lg:text-ink-muted font-bold whitespace-nowrap tabular-nums">
       {prefix && <>{prefix} </>}
       <span className="text-ink lg:text-body text-(length:--number) leading-tight font-black lg:font-extrabold">
         {children}
