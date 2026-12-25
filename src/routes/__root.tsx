@@ -1,6 +1,7 @@
 import nunitoLatin from "@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2?url"
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router"
 import { getLocale } from "../paraglide/runtime.js"
+import { NewLunchboxProvider } from "../ui/lunchboxes/NewLunchbox"
 import { PotProvider } from "../ui/pot/PotProvider"
 import { SiteFooter } from "../ui/SiteFooter"
 import { SiteHeader } from "../ui/SiteHeader"
@@ -12,7 +13,12 @@ export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      {
+        name: "viewport",
+        // In the browsers that know it, the keyboard of a phone makes the page shorter instead of covering the
+        // button at the bottom of a dialog.
+        content: "width=device-width, initial-scale=1, interactive-widget=resizes-content",
+      },
       { name: "theme-color", content: "#fbfaf4" },
       { title: "Pote" },
     ],
@@ -44,13 +50,15 @@ function RootDocument() {
       <body>
         <ToastProvider>
           <PotProvider>
-            <div className="mx-auto flex max-w-[1140px] flex-col gap-8 px-4 pt-4 pb-18 sm:px-6 sm:pt-7">
-              <SiteHeader />
-              <main>
-                <Outlet />
-              </main>
-              <SiteFooter />
-            </div>
+            <NewLunchboxProvider>
+              <div className="mx-auto flex max-w-[1140px] flex-col gap-8 px-4 pt-4 pb-18 sm:px-6 sm:pt-7">
+                <SiteHeader />
+                <main>
+                  <Outlet />
+                </main>
+                <SiteFooter />
+              </div>
+            </NewLunchboxProvider>
           </PotProvider>
         </ToastProvider>
         {isUnknownUrl ? null : <Scripts />}

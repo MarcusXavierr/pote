@@ -16,6 +16,9 @@ type SavedValueOptions<T> = {
  *
  * `read` gives `null` when the key does not exist, and rejects when the JSON, the version or the data
  * is not what it expects. It never writes, so what cannot be read stays there until the next `save`.
+ *
+ * `update` is for a list, where a `save` over what cannot be read would erase all of it (ADR-0010). Then it
+ * changes nothing and gives "unreadable". It reads and writes in one step, so two in a row lose nothing.
  */
 export function savedValue<T>({
   key,
@@ -25,14 +28,29 @@ export function savedValue<T>({
   getStorage = () => localStorage,
 }: SavedValueOptions<T>) {
   const envelope = z.object({ version: z.literal(version), data: schema })
+  const parse = (text: string | null) =>
+    text === null ? null : envelope.parse(JSON.parse(text)).data
+  const write = (data: T) => getStorage().setItem(key, JSON.stringify({ version, data }))
 
   return {
     async read(): Promise<T | null> {
-      const text = getStorage().getItem(key)
-      return text === null ? null : envelope.parse(JSON.parse(text)).data
+      return parse(getStorage().getItem(key))
     },
     async save(data: T): Promise<void> {
-      getStorage().setItem(key, JSON.stringify({ version, data }))
+      write(data)
+    },
+    async update(change: (data: T | null) => T): Promise<"saved" | "unreadable"> {
+      // Outside the `try`, because a storage that refuses is not a list that cannot be read.
+      const text = getStorage().getItem(key)
+      let data: T | null
+      try {
+        data = parse(text)
+      } catch {
+        return "unreadable"
+      }
+      // No `await` since the read, or another save could enter in the middle.
+      write(change(data))
+      return "saved"
     },
   }
 }

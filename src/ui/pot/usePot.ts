@@ -2,8 +2,14 @@ import { useQuery } from "@tanstack/react-query"
 import { useEffect, useMemo } from "react"
 import type { Food } from "../../core/domain/food"
 import type { Goals } from "../../core/domain/goals"
-import { type Pot, startPot } from "../../core/domain/pot"
-import { followGoals, type PotEdit, type PotEditor, restorePot } from "../../core/domain/potEditor"
+import { startPot } from "../../core/domain/pot"
+import {
+  followGoals,
+  type PotDraft,
+  type PotEdit,
+  type PotEditor,
+  restorePot,
+} from "../../core/domain/potEditor"
 import { useFoods } from "../foods/useFoods"
 import { useGoals } from "../goals/useGoals"
 import { usePorts } from "../ports"
@@ -14,7 +20,7 @@ export type PotView =
   | { status: "loading" }
   | {
       status: "ready"
-      pot: Pot
+      draft: PotDraft
       /** By id. The names and colors come from here, because the pot does not have them. */
       foods: ReadonlyMap<string, Food>
       /** Null when there are none, or when they cannot be read. */
@@ -56,7 +62,7 @@ export function usePot(): PotView {
   if (!editor || isWaiting) return { status: "loading" }
   return {
     status: "ready",
-    pot: followGoals(editor.draft, goals).pot,
+    draft: followGoals(editor.draft, goals),
     foods,
     goals,
     unreadable: editor.unreadable,

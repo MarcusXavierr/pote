@@ -1,10 +1,13 @@
 import { describe, expect, onTestFinished, test } from "vitest"
 import { page } from "vitest/browser"
 import { DEFAULT_GOALS, type Goals, type MealSplit } from "../../core/domain/goals"
+import { m } from "../../paraglide/messages.js"
+import { overwriteGetLocale } from "../../paraglide/runtime.js"
 import {
   afterPaint,
   expectEasyToTouch,
   expectEnoughContrast,
+  expectTapArea,
   holdMotion,
   preferReducedMotion,
   press,
@@ -132,15 +135,6 @@ test("the least a bar shows is a circle, and nothing when there is nothing", asy
   expect(filled * (right - left)).toBeLessThan(width)
 })
 
-test("incomplete fiber is a minimum next to the goal too", async () => {
-  await openBuilder(withGoals(DEFAULT_GOALS))
-  await add(RICE, LONG)
-  await expect
-    .element(page.getByRole("definition").nth(3))
-    .toMatchTextContent(/^pelo menos [\d,]+ g de ~9 g/)
-  await expectEnoughContrast()
-})
-
 test("with other goals per meal, the line has both, and the markers follow the pot", async () => {
   await openBuilder(withGoals(TWO_MEALS))
   await add(CHICKEN, RICE, BEANS)
@@ -246,6 +240,8 @@ const holdTip = (ms: number) => {
   }
   return running.length
 }
+const getMiddle = ({ top, height }: DOMRect) => top + height / 2
+
 const openWithRice = () =>
   openBuilder({
     ...withGoals(DEFAULT_GOALS),
@@ -262,7 +258,8 @@ describe("the question about the oil", () => {
     await expect.element(getGrams(RICE)).toHaveValue("508")
     await expect.element(question).toBeVisible()
     await expect.element(addOil).toHaveTextContent("Pôr 10 g")
-    expectEasyToTouch([addOil])
+    await settle()
+    expectTapArea(addOil, 44)
     await expectEnoughContrast()
 
     await addOil.click()
@@ -420,18 +417,73 @@ for (const width of [1440, 1024]) {
   })
 }
 
-test("on a phone, the question and its button share one box, and the button is not a bar", async () => {
-  await resize(406)
-  await openWithRice()
-  await expect.element(addOil).toBeVisible()
+for (const width of [360, 390]) {
+  test(`the legend fills two lines of the card at ${width}px`, async () => {
+    // The page has 16px at each side, and here there are 24.
+    await resize(width + 16)
+    await openWithRice()
+    await expect.element(legend).toBeVisible()
+    const text = document.createRange()
+    text.selectNodeContents(legend.element())
+    const lines = [...text.getClientRects()].map((line) => line.width)
+    expect(lines).toHaveLength(2)
+    expect(Math.max(...lines)).toBeGreaterThan(legend.element().clientWidth * 0.8)
+  })
+}
+
+test("in English, the fullest card is still as tall as the drawing", async () => {
+  onTestFinished(() => overwriteGetLocale(() => "pt-BR"))
+  overwriteGetLocale(() => "en")
+  await resize(1024)
+  await openBuilder({
+    ...withGoals(withMeals({ kind: "typed", lunch: 1050, dinner: 1000 })),
+    potDraftStore: createStore(createSaved([[RICE, 508]])),
+  })
+  await expect
+    .element(page.getByRole("button", { name: m.pot_oil_add_spoken({ grams: "10" }) }))
+    .toBeVisible()
   await settle()
-  const [text, button, whole] = [question, addOil, card].map((part) =>
-    part.element().getBoundingClientRect()
+  const [drawing, beside] = [m.builder_title(), m.pot_kcal()].map((name) =>
+    page.getByRole("region", { name, exact: true }).element()
   )
-  if (!text || !button || !whole) throw new Error("a part has no box")
-  expect(button.width).toBeLessThan(whole.width / 2)
-  expect(button.left).toBeGreaterThan(text.right)
-  expect(button.top).toBeLessThan(text.bottom)
+  expect(drawing?.clientHeight).toBe(616)
+  expect(beside?.clientHeight).toBe(616)
+})
+
+describe("the question and its button are on one row, in a box with no empty strip", () => {
+  for (const locale of ["pt-BR", "en"] as const) {
+    for (const width of [320, 360, 390, 1440]) {
+      test(`${locale} at ${width}px`, async () => {
+        onTestFinished(() => overwriteGetLocale(() => "pt-BR"))
+        overwriteGetLocale(() => locale)
+        // The page has 16px at each side, and here there are 24.
+        await resize(width + 16)
+        await openWithRice()
+        const text = page.getByText(m.pot_oil_question())
+        const button = page.getByRole("button", { name: m.pot_oil_add_spoken({ grams: "10" }) })
+        await expect.element(button).toBeVisible()
+        await settle()
+        const box = text.element().closest("div")?.getBoundingClientRect()
+        const [textBox, buttonBox, save] = [
+          text,
+          button,
+          page.getByRole("button", { name: m.lunchbox_save() }),
+        ].map((part) => part.element().getBoundingClientRect())
+        if (!box || !textBox || !buttonBox || !save) throw new Error("a part has no box")
+        expect(buttonBox.left).toBeGreaterThan(textBox.right)
+        expect(Math.abs(getMiddle(buttonBox) - getMiddle(textBox))).toBeLessThan(1.5)
+        expect(Math.abs(getMiddle(buttonBox) - getMiddle(box))).toBeLessThan(1.5)
+        // Only the 12px of the box around the taller of the two.
+        expect(box.height).toBeCloseTo(Math.max(textBox.height, buttonBox.height) + 24, 0)
+        // The lines have 20px: two at 360px, and three on the narrowest phone.
+        expect(textBox.height).toBeLessThanOrEqual(width < 360 ? 60 : 40)
+        // It does not compete with the button that saves.
+        expect(buttonBox.height).toBe(36)
+        expect(buttonBox.width).toBeLessThan(save.width / 2)
+        expectTapArea(button, 44)
+      })
+    }
+  }
 })
 
 for (const width of [336, 1024]) {
@@ -462,7 +514,6 @@ for (const width of [1440, 1024, 390, 360, 320]) {
     await openBuilder(withGoals(goals))
     await type(kcal, "9999")
     await add(LONG, RICE, BEANS)
-    await expect.element(page.getByText("pelo menos")).toBeVisible()
     await settle()
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width)
     const bars = (["protein", "carbs", "fat", "fiber"] as const).map(measureBar)

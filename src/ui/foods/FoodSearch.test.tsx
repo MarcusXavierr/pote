@@ -7,6 +7,7 @@ import {
   createSlow,
   expectEasyToTouch,
   expectEnoughContrast,
+  expectTapArea,
   holdMotion,
   nextFrame,
   preferReducedMotion,
@@ -317,7 +318,7 @@ test("a failed download says so before anything is typed, and can be tried again
   // The site tries once more by itself, after about a second.
   await expect.element(page.getByText(FAILED), { timeout: 5000 }).toBeVisible()
   await expectEnoughContrast()
-  expectEasyToTouch([tryAgain])
+  expectTapArea(tryAgain, 44)
 
   await field.fill("integral")
   await expect.element(page.getByText(FAILED)).toBeVisible()

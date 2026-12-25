@@ -4,6 +4,7 @@ import { createFoodCatalog } from "./adapters/foodCatalog"
 import { sources } from "./adapters/foods.json"
 import foodsUrl from "./adapters/foods.json?url"
 import { createGoalsStore } from "./adapters/goalsStore"
+import { createLunchboxStore } from "./adapters/lunchboxStore"
 import { createPotDraftStore } from "./adapters/potDraftStore"
 import { deLocalizeUrl, localizeUrl } from "./paraglide/runtime.js"
 import { routeTree } from "./routeTree.gen"
@@ -16,6 +17,7 @@ export function getRouter() {
     goalsStore: createGoalsStore(),
     foodCatalog: createFoodCatalog({ url: foodsUrl, sources: Object.values(sources) }),
     potDraftStore: createPotDraftStore(),
+    lunchboxStore: createLunchboxStore(),
   }
 
   return createRouter({

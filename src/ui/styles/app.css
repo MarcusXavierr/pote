@@ -107,6 +107,92 @@
   }
 }
 
+/* The page behind a dialog does not scroll. `Dialog` measures the scrollbar. */
+html:has(dialog[open]) {
+  overflow: hidden;
+  padding-inline-end: var(--scrollbar, 0);
+}
+
+/*
+ * The movement of `Dialog`. The rules without `[open]` are how it leaves, and `@starting-style` is where it comes
+ * from. A browser that does not know `allow-discrete` opens and closes it at once. While it leaves, the page behind
+ * already takes the taps.
+ */
+@layer components {
+  .dialog {
+    position: fixed;
+    inset: 0;
+    /* With the scrollbar, which comes back while it still closes, and would move the panel. */
+    width: 100vw;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    /* `hidden` would let the browser scroll to the focus, which starts below the screen, and nothing would slide. */
+    overflow: clip;
+    color: inherit;
+    background: var(--scrim);
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      opacity 150ms cubic-bezier(0.3, 0, 1, 1),
+      display 150ms allow-discrete,
+      overlay 150ms allow-discrete;
+
+    &::backdrop {
+      background: transparent;
+    }
+
+    &[open] {
+      display: flex;
+      opacity: 1;
+      pointer-events: auto;
+      transition-duration: 220ms;
+      transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+
+      @starting-style {
+        opacity: 0;
+      }
+    }
+  }
+
+  .dialog-panel {
+    translate: 0 100%;
+    transition:
+      translate 120ms cubic-bezier(0.3, 0, 1, 1),
+      scale 150ms cubic-bezier(0.3, 0, 1, 1);
+
+    @media (width >= 40rem) {
+      translate: none;
+      scale: 0.98;
+    }
+
+    [open] > & {
+      translate: none;
+      scale: none;
+      transition-duration: 225ms, 220ms;
+      transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+
+      @starting-style {
+        translate: 0 100%;
+
+        @media (width >= 40rem) {
+          translate: none;
+          scale: 0.96;
+        }
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dialog,
+    .dialog-panel {
+      transition: none;
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),

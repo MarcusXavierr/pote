@@ -1,12 +1,15 @@
 import {
   createContext,
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
   useCallback,
   useContext,
   useEffect,
   useRef,
   useState,
 } from "react"
+import { createPortal } from "react-dom"
 import { m } from "../paraglide/messages.js"
 import { Icon } from "./Icon"
 
@@ -19,13 +22,15 @@ export type Toast = {
 }
 
 const ToastContext = createContext<((toast: Toast) => void) | null>(null)
+const ToastPlaceContext = createContext<Dispatch<SetStateAction<HTMLElement | null>> | null>(null)
 
 /**
  * Shows one toast at a time: a new one replaces the current one. Each closes by itself, and waits while the
- * pointer or the focus is on it.
+ * pointer or the focus is on it. It shows at the bottom of the page or, while a dialog is open, inside it.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [current, setCurrent] = useState<{ id: number; toast: Toast } | null>(null)
+  const [place, setPlace] = useState<HTMLElement | null>(null)
   const lastId = useRef(0)
 
   const show = useCallback((toast: Toast) => {
@@ -38,19 +43,40 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setCurrent((shown) => (shown?.id === id ? null : shown))
   }, [])
 
+  const region = (
+    <div
+      aria-live="polite"
+      // At the bottom of a dialog it would cover the button that it asks to press again.
+      className={`pointer-events-none fixed inset-x-0 z-50 flex justify-center px-4 ${place ? "top-3 sm:top-6" : "bottom-6"}`}
+    >
+      {current && (
+        <ToastCard key={current.id} id={current.id} toast={current.toast} onClose={close} />
+      )}
+    </div>
+  )
   return (
     <ToastContext value={show}>
-      {children}
-      <div
-        aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4"
-      >
-        {current && (
-          <ToastCard key={current.id} id={current.id} toast={current.toast} onClose={close} />
-        )}
-      </div>
+      <ToastPlaceContext value={setPlace}>{children}</ToastPlaceContext>
+      {place ? createPortal(region, place) : region}
     </ToastContext>
   )
+}
+
+/**
+ * Only for `Dialog`. While it is on the page, the toast shows here: a modal covers everything outside it, and
+ * nobody could read a toast there or close it.
+ */
+export function ToastPlace() {
+  const setPlace = useContext(ToastPlaceContext)
+  if (!setPlace) throw new Error("ToastPlace needs a ToastProvider")
+  const register = useCallback(
+    (element: HTMLDivElement) => {
+      setPlace(element)
+      return () => setPlace((place) => (place === element ? null : place))
+    },
+    [setPlace]
+  )
+  return <div ref={register} />
 }
 
 /** Returns the function that shows a toast. It never changes, so effects can depend on it. */

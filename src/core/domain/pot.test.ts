@@ -224,9 +224,8 @@ test("the totals add up the rounded grams", () => {
     { food: RICE, grams: 99.6 },
     { food: BEANS, grams: 200.4 },
   ])
-  const { grams, fiberIncomplete, ...nutrients } = totals
+  const { grams, ...nutrients } = totals
   assert.equal(grams, 300)
-  assert.equal(fiberIncomplete, false)
   assert.deepEqual(
     Object.entries(nutrients).map(([name, value]) => [name, value.toFixed(1)]),
     [
@@ -239,17 +238,13 @@ test("the totals add up the rounded grams", () => {
   )
 })
 
-test("fiber that nobody measured counts as zero and marks the total, from 1 g of the food", () => {
+test("fiber that nobody measured adds nothing to the total", () => {
   const unknown = createFood("unknown", "sauce", { fiber: null })
-  const getFiber = (grams: number) => {
-    const { fiber, fiberIncomplete } = getTotals([
-      { food: RICE, grams: 100 },
-      { food: unknown, grams },
-    ])
-    return [fiber, fiberIncomplete]
-  }
-  assert.deepEqual(getFiber(1), [1.6, true])
-  assert.deepEqual(getFiber(0.4), [1.6, false])
+  const { fiber } = getTotals([
+    { food: RICE, grams: 100 },
+    { food: unknown, grams: 50 },
+  ])
+  assert.equal(fiber, 1.6)
 })
 
 test("an empty pot has nothing of each nutrient", () => {
@@ -260,7 +255,6 @@ test("an empty pot has nothing of each nutrient", () => {
     carbs: 0,
     fat: 0,
     fiber: 0,
-    fiberIncomplete: false,
   })
 })
 

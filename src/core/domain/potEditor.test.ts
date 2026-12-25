@@ -118,6 +118,25 @@ describe("the edits", () => {
   })
 })
 
+describe("starting over, after saving", () => {
+  const START: PotEdit = { type: "startOver" }
+
+  test("gives the empty pot of the start, even after typed calories, and nothing to undo", () => {
+    const started = run(THREE, typeKcal(800), START)
+    assert.deepEqual(started, { ...EMPTY, changed: true })
+    assert.equal(run(started, UNDO).draft, started.draft)
+  })
+
+  test("follows the goals of now", () => {
+    const { draft } = editPot(THREE, START, OTHER_GOALS)
+    assert.deepEqual(draft, { pot: startPot(OTHER_GOALS), kcalTyped: false })
+  })
+
+  test("ends the notice of an unreadable pot", () => {
+    assert.equal(run({ ...EMPTY, unreadable: true }, START).unreadable, false)
+  })
+})
+
 describe("the - and + buttons", () => {
   test("several taps on one food are one undo", () => {
     const stepped = run(THREE, ...Array.from({ length: 5 }, () => step("rice", 5)))

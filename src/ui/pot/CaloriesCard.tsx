@@ -5,6 +5,7 @@ import { getTotals, type Pot, startPot } from "../../core/domain/pot"
 import type { PotEdit } from "../../core/domain/potEditor"
 import { compareWithGoals, type PotComparison } from "../../core/domain/potGoals"
 import { m } from "../../paraglide/messages.js"
+import { Button } from "../Button"
 import { Field } from "../Field"
 import { formatTenth } from "../formatTenth"
 import { formatWhole } from "../formatWhole"
@@ -23,17 +24,27 @@ type CaloriesCardProps = {
   /** Null when there are none. */
   goals: Goals | null
   onEdit: (edit: PotEdit) => void
+  /** The person wants to save the pot as a lunchbox. */
+  onSave: () => void
+  saveButtonRef: Ref<HTMLButtonElement>
 }
 
 /** The calories of the pot, which are a field, with its nutrients next to what the goals suggest. */
-export function CaloriesCard({ pot, foods, goals, onEdit }: CaloriesCardProps) {
+export function CaloriesCard({
+  pot,
+  foods,
+  goals,
+  onEdit,
+  onSave,
+  saveButtonRef,
+}: CaloriesCardProps) {
   const field = useNumberDraft({
     // What was typed, and not the sum of the rounded grams, which can be 1 kcal away.
     value: pot.kcal,
     isValid: (typed) => typed >= 1 && typed <= MAX_KCAL,
     onCommit: (kcal) => onEdit({ type: "typeKcal", kcal }),
   })
-  const { protein, carbs, fat, fiber, fiberIncomplete } = getTotals(pot.foods)
+  const { grams, protein, carbs, fat, fiber } = getTotals(pot.foods)
   const comparison = goals ? compareWithGoals(pot, goals, foods) : undefined
   const card = useRef<HTMLElement>(null)
   const [addedOil, setAddedOil] = useState<string>()
@@ -67,13 +78,13 @@ export function CaloriesCard({ pot, foods, goals, onEdit }: CaloriesCardProps) {
         fiber: formatTenth(fiber),
       }}
       bars={comparison?.bars}
-      fiberIncomplete={fiberIncomplete}
       note={
         comparison ? m.pot_goals_legend() : <PageLink to="/metas">{m.pot_set_goals()}</PageLink>
       }
     >
       <OilTip oil={comparison?.oil} onAdd={addOil} />
       <output className="sr-only">{addedOil && m.foods_added({ food: addedOil })}</output>
+      <SaveButton ref={saveButtonRef} disabled={grams === 0} onClick={onSave} />
     </CardFrame>
   )
 }
@@ -102,7 +113,6 @@ export function LoadingCaloriesCard() {
       goalsKcal={<GoalsKcal kcal={undefined} className="noscript:hidden" />}
       nutrients={{ protein: zero, carbs: zero, fat: zero, fiber: zero }}
       bars="reading"
-      fiberIncomplete={false}
       note={
         // As tall as the text that comes here.
         <span className="relative block">
@@ -110,9 +120,28 @@ export function LoadingCaloriesCard() {
           <span className="invisible">{m.pot_goals_legend()}</span>
         </span>
       }
-    />
+    >
+      {/* Without JavaScript it would do nothing. */}
+      <SaveButton disabled className="noscript:hidden" />
+    </CardFrame>
   )
 }
+
+type SaveButtonProps = {
+  disabled: boolean
+  onClick?: () => void
+  className?: string
+  ref?: Ref<HTMLButtonElement>
+}
+
+/** At the bottom of the card, whatever its height. */
+const SaveButton = ({ className = "", ...rest }: SaveButtonProps) => (
+  <div className={`mt-auto pt-4.5 sm:pt-5 ${className}`}>
+    <Button variant="primary" size="large" icon="save" className="w-full" {...rest}>
+      {m.lunchbox_save()}
+    </Button>
+  </div>
+)
 
 /** The calories of the goals. It keeps its place when it has nothing to say, or typing would move the card. */
 const GoalsKcal = ({
@@ -120,7 +149,7 @@ const GoalsKcal = ({
   className = "",
 }: Pick<PotComparison, "kcal"> & { className?: string }) => (
   <p
-    className={`text-micro lg:text-support text-ink-muted mt-2.5 min-h-[1lh] leading-normal font-semibold text-balance max-[22.5rem]:min-h-[2lh] lg:mt-0 lg:min-h-0 lg:flex-1 lg:text-end ${className}`}
+    className={`text-micro lg:text-support text-ink-muted mt-2.5 min-h-[1lh] leading-normal font-semibold lg:text-balance max-[22.5rem]:min-h-[2lh] lg:mt-0 lg:min-h-0 lg:flex-1 lg:text-end ${className}`}
   >
     {kcal?.kind === "one" && (
       <>
@@ -155,22 +184,11 @@ type CardFrameProps = {
   nutrients: Record<keyof Grams, ReactNode>
   /** Undefined without goals. */
   bars: PotComparison["bars"] | "reading" | undefined
-  /** The fiber is a minimum, because nobody measured it in one of the foods. */
-  fiberIncomplete: boolean
   note: ReactNode
   children?: ReactNode
 }
 
-function CardFrame({
-  cardRef,
-  kcal,
-  goalsKcal,
-  nutrients,
-  bars,
-  fiberIncomplete,
-  note,
-  children,
-}: CardFrameProps) {
+function CardFrame({ cardRef, kcal, goalsKcal, nutrients, bars, note, children }: CardFrameProps) {
   const isReading = bars === "reading"
   const names = {
     protein: m.goals_protein(),
@@ -198,14 +216,13 @@ function CardFrame({
             name={names[macro]}
             bar={isReading ? "reading" : bars?.[macro]}
             hasDot={!bars}
-            prefix={macro === "fiber" && fiberIncomplete && m.goals_fiber_at_least()}
           >
             {nutrients[macro]}
           </Nutrient>
         ))}
       </dl>
       <p
-        className={`text-micro text-ink-muted mt-3 leading-normal font-semibold text-balance lg:text-pretty ${isReading ? "noscript:hidden" : ""}`}
+        className={`text-micro text-ink-muted mt-3 leading-normal font-semibold text-pretty ${isReading ? "noscript:hidden" : ""}`}
       >
         {note}
       </p>
@@ -252,11 +269,10 @@ type NutrientProps = {
   bar: { goal: number; filled: number } | "reading" | undefined
   /** Without bars, the dot is the only color of a row. */
   hasDot: boolean
-  prefix: ReactNode
   children: ReactNode
 }
 
-function Nutrient({ macro, name, bar, hasDot, prefix, children }: NutrientProps) {
+function Nutrient({ macro, name, bar, hasDot, children }: NutrientProps) {
   const look = LOOKS[macro]
   return (
     <div
@@ -272,7 +288,6 @@ function Nutrient({ macro, name, bar, hasDot, prefix, children }: NutrientProps)
         className={`text-micro lg:text-body lg:text-ink-muted flex leading-normal font-bold whitespace-nowrap tabular-nums lg:col-span-2 lg:grid lg:grid-cols-subgrid lg:items-center ${look.amounts}`}
       >
         <div className={`lg:text-end ${bar ? "lg:col-start-2 lg:font-semibold" : "lg:col-span-2"}`}>
-          {prefix && <span className="text-micro text-ink-muted block">{prefix} </span>}
           <span
             className={`text-ink lg:text-body leading-tight font-black lg:font-extrabold ${look.number}`}
           >

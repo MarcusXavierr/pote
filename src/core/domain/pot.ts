@@ -182,11 +182,8 @@ export function getTotals(foods: readonly Pick<PotFood, "food" | "grams">[]) {
     protein: total(({ protein }) => protein),
     carbs: total(({ carbs }) => carbs),
     fat: total(({ fat }) => fat),
+    // Nobody measured the fiber of some foods. The total is only of the others.
     fiber: total(({ fiber }) => fiber ?? 0),
-    /** Nobody measured the fiber of a food in the pot. It counts as zero. */
-    fiberIncomplete: foods.some(
-      ({ food, grams }) => food.per100g.fiber === null && Math.round(grams) !== 0
-    ),
   }
 }
 

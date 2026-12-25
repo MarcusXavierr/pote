@@ -10,6 +10,17 @@ export function expectEasyToTouch(targets: Locator[]) {
   }
 }
 
+/** For a button that is smaller than what takes the tap around its middle. */
+export function expectTapArea(button: Locator, height: number) {
+  const element = button.element()
+  element.scrollIntoView({ block: "center" })
+  const box = element.getBoundingClientRect()
+  const middle = box.top + box.height / 2
+  for (const y of [middle - height / 2 + 1, middle + height / 2 - 1]) {
+    expect(element.contains(document.elementFromPoint(box.left + box.width / 2, y))).toBe(true)
+  }
+}
+
 /** Checks every text on the screen. */
 export async function expectEnoughContrast() {
   // In the middle of a movement the colors are not the ones people read, and one text can cover another.

@@ -9,6 +9,8 @@ const VARIANTS = {
   // For a button on a surface that has the color of the other two.
   raised: "bg-surface text-ink shadow-sm hover:bg-line",
   tonal: "bg-surface-sunken text-brand-strong hover:bg-brand-tint",
+  // On a box of `brand-tint`, for what is only a suggestion. The edge is what shows that it is a button.
+  outline: "bg-surface text-brand-strong inset-ring-[1.5px] inset-ring-brand hover:bg-brand-ring",
   tint: "bg-brand-tint text-brand-strong hover:bg-brand-ring",
   // For what a line repeats and should not call attention.
   quiet: "text-ink-muted hover:bg-surface-sunken",
@@ -16,6 +18,9 @@ const VARIANTS = {
 
 const SIZES = {
   normal: "min-h-11 gap-1.5 px-[18px] text-label",
+  // Drawn with 36px. The finger still has 44, because the area around it, which nobody sees, takes the tap too.
+  small:
+    "relative min-h-9 gap-1 px-3 text-micro font-extrabold before:absolute before:inset-x-0 before:-inset-y-1",
   large: "min-h-13 gap-2 px-[26px] text-body font-extrabold",
   // A circle with only the icon. Where the text shows too, `className` gives it the padding of `normal`.
   icon: "min-h-11 min-w-11 gap-1.5 text-label",

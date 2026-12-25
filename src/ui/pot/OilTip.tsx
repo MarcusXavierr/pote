@@ -30,16 +30,17 @@ export function OilTip({ oil, onAdd }: OilTipProps) {
       <div className="-m-1 min-h-0 overflow-hidden p-1">
         {grams !== undefined && (
           <div className="pt-4 lg:pt-5">
-            {/* On a narrow phone the button goes below, instead of a question of many short lines. */}
-            <div className="bg-brand-tint flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-md p-3 lg:gap-x-4 lg:ps-4">
-              <p className="text-brand-strong text-support flex flex-1 basis-40 items-center gap-2 font-bold lg:gap-3">
+            {/* One row at any width: on a narrow phone the question takes more lines, and the button stays beside it. */}
+            <div className="bg-brand-tint flex items-center gap-x-2.5 rounded-md p-3 lg:gap-x-4 lg:ps-4">
+              <p className="text-brand-strong text-support flex min-w-0 flex-1 items-center gap-2 leading-5 font-bold lg:gap-3">
                 <Icon name="star" size={20} className="flex-none" />
-                <span className="text-balance">{m.pot_oil_question()}</span>
+                <span>{m.pot_oil_question()}</span>
               </p>
               <Button
-                variant="solid"
+                variant="outline"
+                size="small"
                 icon="plus"
-                className="ms-auto"
+                className="flex-none"
                 aria-label={m.pot_oil_add_spoken({ grams: formatWhole(grams) })}
                 onClick={() => oil && onAdd(oil.food)}
               >
