@@ -1,4 +1,4 @@
-import { type ComponentProps, useId } from "react"
+import { type ComponentProps, type ReactNode, useId } from "react"
 import { Icon } from "./Icon"
 
 // `input:read-only` and not `:read-only`, which also matches the unit's span.
@@ -7,22 +7,50 @@ const BOX =
 
 // In a box, the input fills the height and the padding, so a tap there focuses it.
 const LOOKS = {
-  text: { frame: BOX, input: "min-w-0 flex-1 self-stretch px-4 text-item", unit: "" },
+  text: {
+    inputMode: undefined,
+    label: "text-ink",
+    frame: BOX,
+    input: "min-w-0 flex-1 self-stretch px-4 text-item",
+    unit: "",
+    note: "",
+  },
   box: {
+    inputMode: "decimal",
+    label: "text-ink",
     frame: `max-w-full self-start ${BOX}`,
-    input: "min-w-11 self-stretch ps-4 text-number-chip tabular-nums field-sizing-content",
+    input: "min-w-11 self-stretch ps-4 text-end text-number-chip tabular-nums field-sizing-content",
     unit: "ms-1.5 me-4 text-support font-bold",
+    note: "",
   },
   hero: {
+    inputMode: "decimal",
+    label: "text-ink-muted",
     frame: "max-w-full items-baseline self-start",
     input:
-      "min-w-0 border-b-4 border-brand-ring pe-4 pb-1 text-[4rem] leading-none font-black tracking-[-0.03em] tabular-nums field-sizing-content transition-colors focus:border-brand aria-invalid:border-error",
+      "min-w-20 border-b-4 border-brand-ring pe-4 max-[22.5rem]:pe-0 pb-1 text-[4rem] leading-none font-black tracking-[-0.03em] tabular-nums field-sizing-content transition-colors focus:border-brand aria-invalid:border-error",
     unit: "ms-2 text-[1.375rem] font-extrabold",
+    // Two lines on the narrowest phones, where the hint wraps. If a shorter error moved the save button
+    // up while it is being pressed, the click would be lost.
+    note: "max-[22.5rem]:min-h-[2lh]",
+  },
+} as const
+
+const LAYOUTS = {
+  stack: { root: "flex flex-col", label: "text-label mb-2", frame: "", note: "mt-1.5" },
+  // The label and the note on the left, the box on the right. The height fits a note of two lines, so
+  // a long error on a phone moves nothing below it.
+  row: {
+    root: "grid min-h-14 grid-cols-[minmax(0,1fr)_fit-content(60%)] content-center gap-x-3",
+    label: "text-label self-end",
+    frame: "col-start-2 row-span-2 row-start-1 my-auto min-w-0 justify-self-end",
+    note: "self-start",
   },
 }
 
 type FieldProps = {
-  label: string
+  /** A node when the text changes with the size of the screen. Only the visible part is read out. */
+  label: ReactNode
   value: string
   onChange: (value: string) => void
   help?: string
@@ -32,6 +60,8 @@ type FieldProps = {
   unit?: string
   /** "hero" is the one big number of a screen, and needs a `unit`. */
   look?: "box" | "hero"
+  /** "row" puts the box on the right of the label, for a list of fields. */
+  layout?: keyof typeof LAYOUTS
   className?: string
 } & Omit<
   ComponentProps<"input">,
@@ -46,6 +76,7 @@ export function Field({
   error,
   unit,
   look = "box",
+  layout = "stack",
   className = "",
   ...rest
 }: FieldProps) {
@@ -53,18 +84,19 @@ export function Field({
   const unitId = useId()
   const noteId = useId()
   const styles = LOOKS[unit ? look : "text"]
+  const place = LAYOUTS[layout]
   const note = error || help
   const describedBy = [unit && unitId, note && noteId].filter(Boolean).join(" ")
 
   return (
-    <div className={`group/field flex flex-col ${className}`}>
-      <label htmlFor={id} className="text-label text-ink mb-2">
+    <div className={`group/field ${place.root} ${className}`}>
+      <label htmlFor={id} className={`${styles.label} ${place.label}`}>
         {label}
       </label>
-      <div className={`flex transition-colors ${styles.frame}`}>
+      <div className={`flex transition-colors ${styles.frame} ${place.frame}`}>
         <input
           // Never type="number": it rejects "2.100".
-          inputMode={unit ? "decimal" : undefined}
+          inputMode={styles.inputMode}
           {...rest}
           id={id}
           // Firefox has no field-sizing, and there this keeps the frame near the number.
@@ -73,7 +105,7 @@ export function Field({
           onChange={(event) => onChange(event.target.value)}
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy || undefined}
-          className={`text-ink bg-transparent outline-none focus-visible:outline-none ${styles.input}`}
+          className={`text-ink placeholder:text-ink-muted bg-transparent outline-none focus-visible:outline-none ${styles.input}`}
         />
         {unit && (
           <span id={unitId} className={`text-ink-muted ${styles.unit}`}>
@@ -84,7 +116,7 @@ export function Field({
       {note && (
         <p
           id={noteId}
-          className="text-micro text-ink-muted group-has-aria-invalid/field:text-error-ink mt-1.5 font-semibold"
+          className={`text-micro text-ink-muted group-has-aria-invalid/field:text-error-ink font-semibold ${place.note} ${styles.note}`}
         >
           {note}
         </p>

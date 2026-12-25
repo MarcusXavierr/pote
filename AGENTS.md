@@ -63,6 +63,15 @@ Create a port only for something that leaves the app, such as saved data or the 
 
 Pages are prerendered at build time. Never read `localStorage` or `window` while rendering; read user data with `useQuery`, whose query function runs only in the browser, and never prefetch it in a route loader. An id that exists only in the user's browser goes in the query string, never in the path.
 
+### Saved data
+
+Copy the goals: `GoalsStore` (port), `goalsStore.ts` (adapter), `useGoals.ts` (hooks).
+
+- An adapter gives `savedValue` a key, a version and a Zod schema. `savedValue` alone knows the stored format (ADR-0008).
+- `read` gives `null` when nothing was ever saved, and rejects when there is something it cannot read. That value stays stored until the next save.
+- Raise the version only when old data would be read wrongly, not when a union gains a member.
+- Add the port to `Ports` in `src/ui/ports.tsx`, and create its adapter in `src/router.tsx`. Component tests pass an in-memory one to `renderWithPorts`.
+
 ## Tests
 
 | What it checks                                                                                                                                                         | Where it goes                                  |
@@ -87,6 +96,7 @@ Follow _A Philosophy of Software Design_: few deep modules, each with a small in
 - When the user changes one food, the unlocked foods scale by the same factor to keep the pot's calories, rounded to 5 g. The changed food and the locked ones stay as they are.
 - Adding a food only adds its calories.
 - Goals are a suggestion, never a limit. Nothing blocks the user.
+- 0 kcal means there is no such meal. There is no on/off flag.
 
 ## Styling
 

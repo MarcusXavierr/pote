@@ -1,16 +1,14 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { QueryClientProvider } from "@tanstack/react-query"
 import { createRouter } from "@tanstack/react-router"
+import { createGoalsStore } from "./adapters/goalsStore"
 import { deLocalizeUrl, localizeUrl } from "./paraglide/runtime.js"
 import { routeTree } from "./routeTree.gen"
+import { type Ports, PortsProvider } from "./ui/ports"
+import { createQueryClient } from "./ui/queryClient"
 
 export function getRouter() {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      // Data lives in Local Storage, so being offline must not pause anything.
-      queries: { networkMode: "always" },
-      mutations: { networkMode: "always" },
-    },
-  })
+  const queryClient = createQueryClient()
+  const ports: Ports = { goalsStore: createGoalsStore() }
 
   return createRouter({
     routeTree,
@@ -23,7 +21,9 @@ export function getRouter() {
     defaultPreload: "intent",
     defaultViewTransition: true,
     Wrap: ({ children }) => (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <PortsProvider ports={ports}>{children}</PortsProvider>
+      </QueryClientProvider>
     ),
   })
 }
