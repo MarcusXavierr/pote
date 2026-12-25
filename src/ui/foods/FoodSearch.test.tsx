@@ -10,6 +10,7 @@ function createFood(name: string, food: Partial<Food> = {}): Food {
     id: `test:${name}`,
     name,
     aliases: [],
+    group: "starch",
     swatch: "rice",
     hasCookedVersion: false,
     per100g: { kcal: 128, protein: 2.5, carbs: 28.1, fat: 0.2, fiber: 1.6 },

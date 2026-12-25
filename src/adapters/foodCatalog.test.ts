@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { z } from "zod"
 import { COMMON_FOODS } from "../core/domain/commonFoods.ts"
+import type { FoodGroup } from "../core/domain/food.ts"
 import type { Locale } from "../core/domain/locale.ts"
 import { searchFoods } from "../core/domain/searchFoods.ts"
 import { createFoodCatalog } from "./foodCatalog.ts"
@@ -29,6 +30,21 @@ const COLS = [
   "aliases",
 ] as const
 
+const GROUPS = [
+  "starch",
+  "beans",
+  "protein",
+  "dish",
+  "vegetable",
+  "fat",
+  "sauce",
+  "nuts",
+  "cheese",
+  "sweet",
+  "fruit",
+  "drink",
+] as const satisfies FoodGroup[]
+
 const text = z.string().min(1)
 const amount = z.number().nonnegative()
 
@@ -42,7 +58,7 @@ const fileSchema = z.object({
       text,
       text,
       text,
-      text,
+      z.enum(GROUPS),
       z.enum(["raw", "cooked"]).nullable(),
       text,
       amount,
@@ -112,6 +128,7 @@ test("every common food is in the file, once in the list", () => {
 test("a food has its values by name, in the language of the page", async () => {
   const values = {
     id: "taco:129",
+    group: "starch",
     swatch: "rice",
     hasCookedVersion: false,
     per100g: { kcal: 125, protein: 0.6, carbs: 30.1, fat: 0.3, fiber: 1.6 },

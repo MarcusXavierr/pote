@@ -1,4 +1,4 @@
-import type { Food } from "../core/domain/food.ts"
+import type { Food, FoodGroup } from "../core/domain/food.ts"
 import type { Locale } from "../core/domain/locale.ts"
 import type { FoodCatalog } from "../core/ports/FoodCatalog.ts"
 
@@ -9,6 +9,7 @@ const COLUMNS = [
   "id",
   "name_pt",
   "name_en",
+  "portion_group",
   "swatch",
   "kcal",
   "protein_g",
@@ -23,6 +24,7 @@ type Row = {
   id: string
   name_pt: string
   name_en: string
+  portion_group: FoodGroup
   swatch: string
   kcal: number
   protein_g: number
@@ -73,6 +75,7 @@ const toFood = (row: Row, locale: Locale, hasCookedVersion: boolean): Food => ({
   ...(locale === "en"
     ? { name: row.name_en, aliases: [] }
     : { name: row.name_pt, aliases: row.aliases }),
+  group: row.portion_group,
   swatch: row.swatch,
   hasCookedVersion,
   per100g: {

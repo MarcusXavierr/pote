@@ -8,6 +8,7 @@ import {
   getDayGrams,
   getMacroKcal,
   getMacroShares,
+  getProteinPerKcal,
   type Goals,
   type MacroGrams,
   type MacroPreset,
@@ -212,4 +213,23 @@ test("no option has a gap, whatever the goal", () => {
       assert.equal(findMacroGap(day, dailyKcal), undefined, `${preset} at ${dailyKcal}`)
     }
   }
+})
+
+for (const [preset, proteinPerKcal] of [
+  ["balanced", 0.075],
+  ["moreProtein", 0.1],
+  ["fewerCarbs", 0.0875],
+] as const) {
+  test(`the option ${preset} asks for ${proteinPerKcal} g of protein per kcal, whatever the day`, () => {
+    for (const dailyKcal of [2100, 1999]) {
+      assert.equal(
+        getProteinPerKcal({ dailyKcal, macros: { kind: "preset", preset } }),
+        proteinPerKcal
+      )
+    }
+  })
+}
+
+test("typed protein is divided by the calories of the day", () => {
+  assert.equal(getProteinPerKcal({ dailyKcal: 2000, macros: { kind: "typed", ...TYPED } }), 0.08)
 })

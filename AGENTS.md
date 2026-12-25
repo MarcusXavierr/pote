@@ -96,13 +96,17 @@ Follow _A Philosophy of Software Design_: few deep modules, each with a small in
 
 - Length is not a reason to split. Split when a piece has its own job and callers can use it without reading its body. This wins over any review checklist that asks for functions under 20 lines.
 - Flatten nesting and branches first. That is what `npm run check` limits.
-- Keep each decision, such as rounding to 5 g or a storage key, in one file.
+- Keep each decision, such as the portion of a vegetable or a storage key, in one file.
 - Comment an interface when its types don't tell callers what they need. A wrong comment is worse than none, so change it with the code.
 
 ## Portion rules
 
-- When the user changes one food, the unlocked foods scale by the same factor to keep the pot's calories, rounded to 5 g. The changed food and the locked ones stay as they are.
-- Adding a food only adds its calories.
+- The pot has its own calories, and only typing them changes them. Everything else divides them again (`pot.ts`).
+- Vegetables, oils and other extras have a fixed portion. Protein foods get what the goals ask for, and starches and beans share the rest 3 to 1.
+- Grams are exact in the pot, and rounded to 1 g when shown and in totals. Only the - and + buttons move 5 g.
+- Locked foods change only when the person changes them. The pot remembers the proportion of a food the person moved.
+- The group of a food for the division (`group`) is not its category.
+- The 80 g of vegetables and the 2 to 1 of rice and beans have a source (see #7). The other numbers are ours: never present them as coming from a study.
 - Goals are a suggestion, never a limit. Nothing blocks the user.
 - 0 kcal means there is no such meal. There is no on/off flag.
 
