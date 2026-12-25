@@ -5,22 +5,33 @@ import type { Food } from "../../core/domain/food"
 import type { FoodMatch } from "../../core/domain/searchFoods"
 import { m } from "../../paraglide/messages.js"
 import { getEnterTransition, getExitTransition } from "../animation"
+import { Button } from "../Button"
 import { FoodSwatch } from "../FoodSwatch"
+import { FoodValues } from "../FoodValues"
 import { formatTenth } from "../formatTenth"
 import { formatWhole } from "../formatWhole"
 import { Icon } from "../Icon"
-import { MacroAmount } from "../MacroAmount"
 import { Placeholder } from "../Placeholder"
 import { useOpenLine } from "./useOpenLine"
 
 const MAX_RESULTS = 20
+const MACROS = [["protein", "carbs"], ["fiber"]] as const
 
-const CARD = "bg-surface shadow-card overflow-hidden rounded-lg"
+const CARD = "bg-surface shadow-card @container/results overflow-hidden rounded-lg"
 /** Between two foods, as wide as their content. */
 const Divider = () => <div className="bg-line mx-4 h-px" />
 
+export type PotOfSearch = {
+  has: (id: string) => boolean
+  add: (food: Food) => void
+  /** Takes the person to a food that is already in the pot. */
+  show: (id: string) => void
+}
+
+type FoodResultsProps = { matches: readonly FoodMatch[]; pot: PotOfSearch | undefined }
+
 /** The first foods found, as a list where one at a time is open. The first one starts open. */
-export function FoodResults({ matches }: { matches: readonly FoodMatch[] }) {
+export function FoodResults({ matches, pot }: FoodResultsProps) {
   const { openId, root, toggle } = useOpenLine(matches[0]?.food.id)
   return (
     <div ref={root}>
@@ -33,6 +44,7 @@ export function FoodResults({ matches }: { matches: readonly FoodMatch[] }) {
               isFirst={index === 0}
               isOpen={match.food.id === openId}
               onToggle={(event) => toggle(match.food.id, event.currentTarget)}
+              pot={pot}
             />
           ))}
         </ul>
@@ -87,61 +99,91 @@ type ResultProps = {
   isFirst: boolean
   isOpen: boolean
   onToggle: (event: MouseEvent<HTMLButtonElement>) => void
+  pot: PotOfSearch | undefined
 }
 
-function Result({ match: { food, aliases }, isFirst, isOpen, onToggle }: ResultProps) {
+function Result({ match: { food, aliases }, isFirst, isOpen, onToggle, pot }: ResultProps) {
   const valuesId = useId()
-  const { kcal, protein, carbs, fiber } = food.per100g
   return (
     <li className="relative overflow-clip">
       {!isFirst && <Divider />}
-      <div className="flex items-center">
+      {/* The whole line, or the color would end in the middle, beside the button that adds. */}
+      {/* On a touch screen, the hover would stay after the tap. */}
+      <div className="[@media(hover:hover)]:has-[[aria-expanded]:hover]:bg-surface-sunken flex items-center transition-colors">
         <button
           type="button"
           aria-expanded={isOpen}
           aria-controls={isOpen ? valuesId : undefined}
           onClick={onToggle}
           // The card cuts what is outside it, so the focus ring goes inside.
-          className={`hover:bg-surface-sunken grid min-h-11 min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] gap-x-3 ps-4 pe-3 text-start transition-colors focus-visible:rounded-lg focus-visible:-outline-offset-2 ${isOpen ? "py-4" : "py-3"}`}
+          className={`grid min-h-11 min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] gap-x-3 ps-4 text-start focus-visible:rounded-lg focus-visible:-outline-offset-2 ${isOpen ? "py-4" : "py-3"}`}
         >
           <FoodSwatch
             swatch={food.swatch}
-            className={`origin-top-left self-center ${isOpen ? "size-12" : "size-9"}`}
+            className={`row-span-2 origin-top-left self-center ${isOpen ? "size-12" : "size-9"}`}
           />
-          <span data-text className="origin-top-left self-center">
+          <span className="flex items-start self-end">
             <span
-              className={`block pe-5 ${isOpen ? "text-body leading-tight font-extrabold" : "text-label font-bold"}`}
+              data-text
+              className={`flex-1 ${isOpen ? "text-body leading-tight font-extrabold" : "text-label font-bold"}`}
             >
               {food.name}
               {aliases.length > 0 && (
                 <span className="text-ink-muted"> · {aliases.join(" · ")}</span>
               )}
-              {/* It hangs over the padding and takes no width, so it is never alone on a line. */}
+            </span>
+            {/* On the right, in the same place in every line. */}
+            <span data-text="end" className="ms-1 me-1.5 flex h-5 items-center">
               <Icon
                 name="chevron-down"
                 size={16}
-                className={`text-ink-muted ms-1 -me-5 inline align-[-0.2em] transition-transform motion-reduce:transition-none ${isOpen ? "rotate-180" : ""}`}
+                className={`text-ink-muted transition-transform motion-reduce:transition-none ${isOpen ? "rotate-180" : ""}`}
               />
             </span>
+          </span>
+          <span data-text className="self-start">
             {isOpen ? (
               <span className="text-micro text-ink-muted block font-semibold">
                 {m.foods_per_100g()}
               </span>
             ) : (
-              <span className="text-micro text-ink-muted flex flex-wrap gap-x-1.5 font-semibold tabular-nums">
-                <span>{m.kcal_amount({ kcal: formatWhole(kcal) })}</span>{" "}
-                <MacroAmount macro="protein" grams={protein} />{" "}
-                <MacroAmount macro="carbs" grams={carbs} />{" "}
-                <MacroAmount macro="fiber" grams={fiber} />
-              </span>
+              <FoodValues values={food.per100g} macros={MACROS} />
             )}
           </span>
         </button>
+        <div data-text="end" className="me-4 flex-none">
+          <AddButton food={food} isOpen={isOpen} pot={pot} />
+        </div>
       </div>
       <AnimatePresence initial={false}>
         {isOpen && <Values key="values" id={valuesId} per100g={food.per100g} />}
       </AnimatePresence>
     </li>
+  )
+}
+
+type AddButtonProps = { food: Food; isOpen: boolean; pot: PotOfSearch | undefined }
+
+/** Puts the food in the pot, or goes to it when it is already there. With room, the open food says so. */
+function AddButton({ food, isOpen, pot }: AddButtonProps) {
+  const isInPot = pot?.has(food.id)
+  const notInPot = isOpen ? "solid" : "tint"
+  return (
+    <Button
+      variant={isInPot ? "tonal" : notInPot}
+      size="icon"
+      icon={isInPot ? "check" : "plus"}
+      aria-label={(isInPot ? m.foods_in_pot : m.foods_add_food)({ food: food.name })}
+      aria-disabled={!pot}
+      className={isOpen ? "sm:@min-[19.5rem]/results:px-[18px]" : ""}
+      onClick={() => (isInPot ? pot?.show(food.id) : pot?.add(food))}
+    >
+      {isOpen && (
+        <span className="hidden sm:@min-[19.5rem]/results:inline">
+          {isInPot ? m.pot_title() : m.foods_add()}
+        </span>
+      )}
+    </Button>
   )
 }
 

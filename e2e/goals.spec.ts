@@ -34,12 +34,12 @@ test("saved goals are still there after a reload and in the other language", asy
   await expect(page.getByRole("button", { name: "Metas salvas" })).toBeVisible()
 
   await page.reload()
-  await expectGoals(page, "pt-BR", { day: "2.000", lunch: "700", dinner: "0", rest: "1.300" })
+  await expectGoals(page, "pt-BR", { day: "2000", lunch: "700", dinner: "0", rest: "1300" })
 
   await openMenu(page)
   await page.getByRole("link", { name: "English", exact: true }).click()
   await expect(page).toHaveURL(SCREENS.en.goals.path)
-  await expectGoals(page, "en", { day: "2,000", lunch: "700", dinner: "0", rest: "1,300" })
+  await expectGoals(page, "en", { day: "2000", lunch: "700", dinner: "0", rest: "1300" })
   expect(errors).toEqual([])
 })
 
@@ -51,7 +51,7 @@ test("damaged goals show a notice and stay stored until the next save", async ({
 
   await page.reload()
   await expect(notice).toBeVisible()
-  await expectGoals(page, "pt-BR", { day: "2.100", lunch: "650", dinner: "650", rest: "800" })
+  await expectGoals(page, "pt-BR", { day: "2100", lunch: "650", dinner: "650", rest: "800" })
   expect(await readStored(page)).toBe(DAMAGED)
 
   await page.getByRole("button", { name: "Salvar metas" }).click()

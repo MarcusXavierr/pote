@@ -5,7 +5,7 @@ import { Button } from "./Button"
 import { Notice } from "./Notice"
 import { expectEnoughContrast } from "./testing"
 
-const TEXT = "Seus macros somam 2.140 kcal, 40 a mais que a meta."
+const TEXT = "Seus macros somam 2140 kcal, 40 a mais que a meta."
 
 test("a notice announces its text, without its action", async () => {
   await render(<Notice action={<Button variant="raised">Ajustar</Button>}>{TEXT}</Notice>)

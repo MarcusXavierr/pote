@@ -30,8 +30,10 @@ for (const locale of ["pt-BR", "en"] as const) {
     await page.goto(path)
     await search(page, locale)
     const result = page.getByRole("listitem").nth(1)
-    await expect(result.getByRole("button")).toContainText(second)
-    await result.getByRole("button").click()
+    // The other button of the line puts the food in the pot.
+    const line = result.locator("[aria-expanded]")
+    await expect(line).toContainText(second)
+    await line.click()
     await expect(result.getByRole("definition")).toHaveText(values)
     // They fade in, which needs the page's `AnimationProvider`.
     await expect(result.locator("dl")).toHaveCSS("opacity", "1")
@@ -76,4 +78,20 @@ test("what is typed before the JavaScript arrives is searched when it does", asy
   await expect(page.getByRole("button", { name: /^Mandioca, cozida/ })).toBeVisible()
   await expect(page.getByRole("searchbox")).toHaveValue("macaxeira")
   expect(errors).toEqual([])
+})
+
+test("on a touch screen, a line does not take the color of the mouse", async ({
+  page,
+  hasTouch,
+}) => {
+  test.skip(!hasTouch, "The component tests have no touch screen, and the desktop has a mouse")
+  await page.goto("/")
+  await search(page, "pt-BR")
+  const line = page.getByRole("listitem").nth(1).locator("[aria-expanded]")
+  // A phone keeps the hover after a tap. A tap here does not, so the pointer stays on the line.
+  await line.hover()
+  expect(await line.evaluate((element) => element.matches(":hover"))).toBe(true)
+  // Longer than the transition of the color.
+  await page.waitForTimeout(400)
+  await expect(line.locator("..")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
 })

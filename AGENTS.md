@@ -63,6 +63,8 @@ Create a port only for something that leaves the app, such as saved data or the 
 
 Pages are prerendered at build time. Never read `localStorage` or `window` while rendering; read user data with `useQuery`, whose query function runs only in the browser, and never prefetch it in a route loader. An id that exists only in the user's browser goes in the query string, never in the path.
 
+The pot being edited lives in `PotProvider`, above the pages, with its history. A screen reads it with `usePot` and changes it only with `edit`. A new action is a new `PotEdit` in `potEditor.ts`, and "Desfazer" covers it.
+
 ### Saved data
 
 Copy the goals: `GoalsStore` (port), `goalsStore.ts` (adapter), `useGoals.ts` (hooks).
@@ -70,6 +72,7 @@ Copy the goals: `GoalsStore` (port), `goalsStore.ts` (adapter), `useGoals.ts` (h
 - An adapter gives `savedValue` a key, a version and a Zod schema. `savedValue` alone knows the stored format (ADR-0008).
 - `read` gives `null` when nothing was ever saved, and rejects when there is something it cannot read. That value stays stored until the next save.
 - Raise the version only when old data would be read wrongly, not when a union gains a member.
+- The draft of the pot keeps ids and exact grams, never the calories or nutrients of a food: those come from the catalog.
 - Add the port to `Ports` in `src/ui/ports.tsx`, and create its adapter in `src/router.tsx`. Component tests pass an in-memory one to `renderWithPorts`.
 
 ### Foods
@@ -116,11 +119,11 @@ Tailwind v4. Colors are in `src/ui/styles/tokens.css`; type, radii and shadows a
 
 - Food swatches (`--food-*`) paint food only. The swatch comes from data, so use `style={{ background: "var(--food-rice)" }}`; Tailwind cannot see class names built at runtime.
 - Macro colors go only on macro bars, markers, cards and chips, always next to a text label.
-- Every number uses `tabular-nums` and `formatNumber`, which follows the language: `41,6 g` and `1.920 kcal`, or `41.6 g` and `1,920 kcal`. Read what a person typed with `parseNumber`.
+- Every number uses `tabular-nums` and `formatNumber`, which follows the language: `41,6 g` and `1920 kcal`, or `41.6 g` and `1920 kcal`, with no thousands separator in either language. Read what a person typed with `parseNumber`.
 - One primary button per screen. Touch targets are at least 44px. No text below `text-micro`.
 - White text on `brand` is 4.25:1, below the 4.5:1 minimum. The design system still lists this as open; `brand-strong` passes.
 - CSS handles hover, bars and page transitions. Motion is for the pot's compartments, the lines of a list and other layout animations: import the elements from `motion/react-m` and take the times from `src/ui/animation.tsx`, whose `AnimationProvider` goes around each page that animates and already respects `prefers-reduced-motion`.
-- Paint a food with `FoodSwatch`, and write its macros in a line with `MacroAmount`.
+- Paint a food with `FoodSwatch`, and write its calories and macros in a line with `FoodValues`.
 
 ## Decisions
 

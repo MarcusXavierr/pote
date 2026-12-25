@@ -42,9 +42,9 @@ async function passTime(ms: number) {
   })
 }
 
-/** Shows the neutral toast without moving a fake clock, which a click does while it waits. */
-async function deleteFromKeyboard() {
-  deleteButton.element().focus()
+/** Presses a button without moving a fake clock, which a click does while it waits. */
+async function pressFromKeyboard(button: Locator) {
+  button.element().focus()
   await userEvent.keyboard("{Enter}")
 }
 
@@ -62,53 +62,47 @@ describe("as time passes", () => {
     vi.useRealTimers()
   })
 
-  test("an error toast stays until it is closed", async () => {
-    await render(SCREEN)
-    await failButton.click()
-    await expect.element(errorToast).toHaveTextContent(NOT_SAVED)
+  for (const { tone, button, toast, message } of [
+    { tone: "neutral", button: deleteButton, toast: neutralToast, message: DELETED },
+    { tone: "error", button: failButton, toast: errorToast, message: NOT_SAVED },
+  ]) {
+    test(`the ${tone} toast closes by itself`, async () => {
+      await render(SCREEN)
+      // Away from the toast, which waits while the pointer is on it.
+      await button.hover()
+      await pressFromKeyboard(button)
 
-    await passTime(10_000)
-    await expect.element(errorToast).toBeVisible()
-    await getCloseButton(errorToast).click()
-    await expect.element(errorToast).not.toBeInTheDocument()
-  })
+      await passTime(7000)
+      await expect.element(toast).toBeVisible()
+      await expect.element(toast).toMatchTextContent(message)
+      await passTime(1000)
+      await expectClosedByNow(toast)
+    })
 
-  test("a neutral toast closes by itself", async () => {
-    await render(SCREEN)
-    // Away from the toast, which waits while the pointer is on it.
-    await deleteButton.hover()
-    await deleteFromKeyboard()
+    test(`the ${tone} toast waits while the pointer or the focus is on it`, async () => {
+      await render(SCREEN)
+      await button.click()
 
-    await passTime(7000)
-    await expect.element(neutralToast).toBeVisible()
-    await expect.element(neutralToast).toHaveTextContent(DELETED)
-    await passTime(1000)
-    await expectClosedByNow(neutralToast)
-  })
+      await toast.hover()
+      await passTime(10_000)
+      await expect.element(toast).toBeVisible()
 
-  test("a neutral toast waits while the pointer or the focus is on it", async () => {
-    await render(SCREEN)
-    await deleteButton.click()
+      getCloseButton(toast).element().focus()
+      await button.hover()
+      await passTime(10_000)
+      await expect.element(toast).toBeVisible()
 
-    await neutralToast.hover()
-    await passTime(10_000)
-    await expect.element(neutralToast).toBeVisible()
-
-    getCloseButton(neutralToast).element().focus()
-    await deleteButton.hover()
-    await passTime(10_000)
-    await expect.element(neutralToast).toBeVisible()
-
-    deleteButton.element().focus()
-    await passTime(8000)
-    await expectClosedByNow(neutralToast)
-  })
+      button.element().focus()
+      await passTime(8000)
+      await expectClosedByNow(toast)
+    })
+  }
 
   test("the same toast shown again starts its time over", async () => {
     await render(SCREEN)
     await deleteButton.hover()
     for (let times = 0; times < 2; times += 1) {
-      await deleteFromKeyboard()
+      await pressFromKeyboard(deleteButton)
       await passTime(7000)
       await expect.element(neutralToast).toBeVisible()
     }
@@ -124,11 +118,13 @@ test("a new toast replaces the current one", async () => {
   await expect.element(errorToast).not.toBeInTheDocument()
 })
 
-test("its close button is big enough to touch", async () => {
+test("its close button closes it and is big enough to touch", async () => {
   await render(SCREEN)
-  await deleteButton.click()
-  await expect.element(neutralToast).toBeVisible()
-  expectEasyToTouch([getCloseButton(neutralToast)])
+  await failButton.click()
+  await expect.element(errorToast).toBeVisible()
+  expectEasyToTouch([getCloseButton(errorToast)])
+  await getCloseButton(errorToast).click()
+  await expect.element(errorToast).not.toBeInTheDocument()
 })
 
 for (const { tone, button, toast } of [

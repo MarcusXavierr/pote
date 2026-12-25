@@ -6,9 +6,25 @@ import { Icon } from "./Icon"
 const BOX =
   "min-h-12 items-center rounded-md border-2 border-line bg-surface focus-within:border-brand focus-within:ring-4 focus-within:ring-brand-ring has-aria-invalid:border-error has-aria-invalid:focus-within:ring-error-tint has-[input:read-only]:bg-transparent has-[input:read-only]:not-focus-within:border-transparent"
 
+const HERO = {
+  // The spacing between the digits is negative and an input cuts what is outside its text, so the last digit needs
+  // room. Only up to four digits, or a long text would not shrink to fit the screen.
+  getMinWidth: (text: string) => `max(5rem, ${Math.min(text.length, 4)}ch)`,
+  inputMode: "decimal",
+  label: "text-ink-muted",
+  frame: "max-w-full items-baseline self-start",
+  input:
+    "box-content border-b-4 border-brand-ring pb-1 leading-none font-black tracking-[-0.03em] tabular-nums field-sizing-content transition-colors hover:border-brand focus:border-brand aria-invalid:border-error",
+  unit: "ms-2 text-[1.375rem] font-extrabold",
+  // Two lines on the narrowest phones, where the hint wraps. If a shorter error moved the save button
+  // up while it is being pressed, the click would be lost.
+  note: "max-[22.5rem]:min-h-[2lh]",
+} as const
+
 // In a box, the input fills the height and the padding, so a tap there focuses it.
 const LOOKS = {
   text: {
+    getMinWidth: undefined,
     inputMode: undefined,
     label: "text-ink",
     frame: BOX,
@@ -17,6 +33,7 @@ const LOOKS = {
     note: "",
   },
   box: {
+    getMinWidth: undefined,
     inputMode: "decimal",
     label: "text-ink",
     frame: `max-w-full self-start ${BOX}`,
@@ -24,17 +41,8 @@ const LOOKS = {
     unit: "ms-1.5 me-4 text-support font-bold",
     note: "",
   },
-  hero: {
-    inputMode: "decimal",
-    label: "text-ink-muted",
-    frame: "max-w-full items-baseline self-start",
-    input:
-      "min-w-20 border-b-4 border-brand-ring pe-4 max-[22.5rem]:pe-0 pb-1 text-[4rem] leading-none font-black tracking-[-0.03em] tabular-nums field-sizing-content transition-colors focus:border-brand aria-invalid:border-error",
-    unit: "ms-2 text-[1.375rem] font-extrabold",
-    // Two lines on the narrowest phones, where the hint wraps. If a shorter error moved the save button
-    // up while it is being pressed, the click would be lost.
-    note: "max-[22.5rem]:min-h-[2lh]",
-  },
+  hero: { ...HERO, input: `pe-4 max-[22.5rem]:pe-0 text-[4rem] ${HERO.input}` },
+  heroOnBuilder: { ...HERO, input: `text-[4rem] lg:text-kcal-hero ${HERO.input}` },
 } as const
 
 // The label and the note on the left, the box on the right. The height fits a note of two lines.
@@ -83,8 +91,11 @@ type FieldProps = {
   error?: string
   /** Makes it a number with this unit after it ("kcal"). Read what was typed with `parseNumber`. */
   unit?: ReactNode
-  /** "hero" is the one big number of a screen, and needs a `unit`. */
-  look?: "box" | "hero"
+  /**
+   * "hero" is the one big number of a screen, and needs a `unit`. "heroOnBuilder" is the same, and larger
+   * on a computer.
+   */
+  look?: "box" | "hero" | "heroOnBuilder"
   /**
    * "row" puts the box on the right of the label, for a list of fields. "rowWithLongHelp" is for a help
    * that wraps on a phone. "block" is a row only below `lg`, and from there puts the label, a
@@ -123,12 +134,13 @@ export function Field({
       </label>
       <div className={`flex transition-colors ${styles.frame} ${place.frame}`}>
         <input
-          // Never type="number": it rejects "2.100".
+          // Never type="number": some browsers reject the decimal comma there.
           inputMode={styles.inputMode}
           {...rest}
           id={id}
           // Firefox has no field-sizing, and there this keeps the frame near the number.
           size={Math.max(value.length, 1)}
+          style={{ minWidth: styles.getMinWidth?.(value) }}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           aria-invalid={Boolean(error)}

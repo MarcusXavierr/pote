@@ -1,3 +1,6 @@
+// Both locks share it, so that only the handle changes. The open handle never tilts.
+const LOCK_BODY = "M8 11h8a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3z"
+
 const PATHS = {
   close: "M6 6l12 12M18 6L6 18",
   check: "M5 12.5l4.5 4.5L19 7",
@@ -5,6 +8,11 @@ const PATHS = {
   search: "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-3.5-3.5",
   alert: "M12 7v6M12 17h.01",
   plus: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
+  undo: "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
+  trash: "M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10.5 11v5M13.5 11v5",
+  lock: `${LOCK_BODY}M8 11V7a4 4 0 0 1 8 0v4`,
+  unlock: `${LOCK_BODY}M8 11V7a4 4 0 0 1 8 0`,
   restore: "M4 4v5h5M4.6 9a8 8 0 1 1-.6 5",
   info: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 11v5M12 8h.01",
   notice: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8v5M12 16h.01",

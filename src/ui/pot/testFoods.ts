@@ -1,0 +1,40 @@
+import type { Food } from "../../core/domain/food"
+
+const createFood = (food: Pick<Food, "id" | "name" | "group" | "swatch" | "per100g">): Food => ({
+  aliases: [],
+  hasCookedVersion: false,
+  ...food,
+})
+
+// Real foods, with the values of the dataset.
+export const CHICKEN = createFood({
+  id: "taco:410",
+  name: "Peito de frango sem pele, grelhado",
+  group: "protein",
+  swatch: "chicken",
+  per100g: { kcal: 159, protein: 32, carbs: 0, fat: 2.5, fiber: 0 },
+})
+export const RICE = createFood({
+  id: "taco:3",
+  name: "Arroz branco, cozido",
+  group: "starch",
+  swatch: "rice",
+  per100g: { kcal: 128, protein: 2.5, carbs: 28.1, fat: 0.2, fiber: 1.6 },
+})
+export const BEANS = createFood({
+  id: "taco:561",
+  name: "Feijão carioca, cozido",
+  group: "beans",
+  swatch: "lentil",
+  per100g: { kcal: 76, protein: 4.8, carbs: 13.6, fat: 0.5, fiber: 8.5 },
+})
+/** Nobody measured its fiber, and its name is as long as they get. */
+export const LONG = createFood({
+  id: "test:long",
+  name: "Margarina com sal, óleo interesterificado (65% de gordura)",
+  group: "fat",
+  swatch: "butter",
+  per100g: { kcal: 596, protein: 0, carbs: 0, fat: 67.4, fiber: null },
+})
+
+export const FOODS = [CHICKEN, RICE, BEANS, LONG]

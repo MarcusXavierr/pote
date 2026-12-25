@@ -1,6 +1,6 @@
 import axe from "axe-core"
-import { expect } from "vitest"
-import type { Locator } from "vitest/browser"
+import { expect, onTestFinished } from "vitest"
+import { cdp, type Locator } from "vitest/browser"
 
 export function expectEasyToTouch(targets: Locator[]) {
   expect(targets).not.toHaveLength(0)
@@ -35,3 +35,31 @@ export function createSlow<T>() {
     },
   }
 }
+
+/** Resolves when the frame is on the screen. Before that, the page has not been scrolled yet. */
+export const afterPaint = () =>
+  new Promise<void>((resolve) => {
+    requestAnimationFrame(() => {
+      const { port1, port2 } = new MessageChannel()
+      port1.addEventListener("message", () => resolve(), { once: true })
+      port1.start()
+      port2.postMessage(null)
+    })
+  })
+
+async function emulateReducedMotion(value: "reduce" | "") {
+  await cdp().send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value }],
+  })
+}
+
+/** Until the end of the test. */
+export async function preferReducedMotion() {
+  onTestFinished(() => emulateReducedMotion(""))
+  await emulateReducedMotion("reduce")
+  // Motion hears about it in the next frame.
+  await afterPaint()
+}
+
+/** What the browser sends when the person comes back to the tab. The saved data is read again. */
+export const returnToTab = () => window.dispatchEvent(new Event("visibilitychange"))

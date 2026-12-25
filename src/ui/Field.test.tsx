@@ -51,7 +51,8 @@ const EVERY_FIELD = (
     <EditableField label="Outro nome" error={ERROR} />
     <EditableField label="Almoço" initial="650" unit="kcal" />
     <EditableField label="Café da manhã e lanches" initial="800" unit="kcal" readOnly />
-    <EditableField label="Meta diária" initial="2.100" unit="kcal" look="hero" />
+    <EditableField label="Meta diária" initial="2100" unit="kcal" look="hero" />
+    <EditableField label="Calorias do pote" initial="650" unit="kcal" look="heroOnBuilder" />
     <EditableField label="Janta" initial="650" unit="kcal" layout="row" help={SHARE} />
     <EditableField label="Lanche" initial="-1" unit="kcal" layout="row" error={MEAL_ERROR} />
     <EditableField label="Ceia" unit="kcal" layout="row" placeholder="–" />
@@ -173,13 +174,21 @@ test("only the label that is visible names the field", async () => {
   await expect.element(page.getByRole("textbox")).toHaveAccessibleName("Almoço")
 })
 
-test("a number field takes separators and says its unit", async () => {
-  await render(<EditableField label="Meta diária" initial="2.100" unit="kcal" look="hero" />)
+test("a number field takes decimals and says its unit", async () => {
+  await render(<EditableField label="Meta diária" initial="2100" unit="kcal" look="hero" />)
   const goal = page.getByLabelText("Meta diária")
-  await expect.element(goal).toHaveValue("2.100")
-  await goal.fill("1.850,5")
-  await expect.element(goal).toHaveValue("1.850,5")
+  await expect.element(goal).toHaveValue("2100")
+  await goal.fill("1850,5")
+  await expect.element(goal).toHaveValue("1850,5")
   await expect.element(goal).toHaveAccessibleDescription("kcal")
+})
+
+test("the number of the builder is larger on a computer", async () => {
+  await render(
+    <EditableField label="Calorias do pote" initial="650" unit="kcal" look="heroOnBuilder" />
+  )
+  const { fontSize } = getComputedStyle(page.getByLabelText("Calorias do pote").element())
+  expect(fontSize).toBe(window.innerWidth < 1024 ? "64px" : "72px")
 })
 
 test("a long number stays inside the screen", async () => {
@@ -239,7 +248,7 @@ test("the search field can be cleared, and keeps the focus to type again", async
 test("every field is big enough to touch", async () => {
   await render(EVERY_FIELD)
   const inputs = [...page.getByRole("textbox").all(), ...page.getByRole("searchbox").all()]
-  expect(inputs).toHaveLength(11)
+  expect(inputs).toHaveLength(12)
   expectEasyToTouch(inputs)
 
   const frame = page.getByLabelText("Nome da marmita").element().parentElement
@@ -250,3 +259,18 @@ test("the texts have enough contrast", async () => {
   await render(EVERY_FIELD)
   await expectEnoughContrast()
 })
+
+for (const look of ["hero", "heroOnBuilder"] as const) {
+  test(`the last digit of a ${look} number is not cut`, async () => {
+    await render(<EditableField label="Calorias" initial="2100" unit="kcal" look={look} />)
+    const input = page.getByRole("textbox").element()
+    const { fontFamily, fontSize, fontWeight, width } = getComputedStyle(input)
+    // The digits without the negative spacing between them, which is what they need after the last one.
+    const digit = document.createElement("canvas").getContext("2d")
+    if (!digit) throw new Error("no canvas")
+    digit.font = `${fontWeight} ${fontSize} ${fontFamily}`
+    expect(Number.parseFloat(width)).toBeGreaterThanOrEqual(
+      Math.floor(digit.measureText("2100").width)
+    )
+  })
+}

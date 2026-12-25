@@ -3,12 +3,14 @@ import type { ReactNode } from "react"
 import { render } from "vitest-browser-react"
 import { AnimationProvider } from "./animation"
 import { type Ports, PortsProvider } from "./ports"
+import { PotProvider } from "./pot/PotProvider"
 import { createQueryClient } from "./queryClient"
 import { ToastProvider } from "./Toast"
 
 const EMPTY_PORTS: Ports = {
   goalsStore: { read: async () => null, save: async () => {} },
   foodCatalog: { sources: [], load: async () => [] },
+  potDraftStore: { read: async () => null, save: async () => {} },
 }
 
 /**
@@ -20,7 +22,9 @@ export function renderWithPorts(screen: ReactNode, ports: Partial<Ports>) {
     <QueryClientProvider client={createQueryClient()}>
       <PortsProvider ports={{ ...EMPTY_PORTS, ...ports }}>
         <AnimationProvider>
-          <ToastProvider>{screen}</ToastProvider>
+          <ToastProvider>
+            <PotProvider>{screen}</PotProvider>
+          </ToastProvider>
         </AnimationProvider>
       </PortsProvider>
     </QueryClientProvider>
