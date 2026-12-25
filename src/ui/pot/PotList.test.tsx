@@ -171,6 +171,9 @@ describe("the rows", () => {
 
     press(undo)
     const back = await watchFrames(() => Math.round(getTop(CHICKEN)))
-    expect(new Set(back).size).toBe(1)
+    // The second change in a row, which has to end in its place too, or a row covers another.
+    expect(new Set(back)).toEqual(new Set([Math.round(from)]))
+    // Free to follow the rows when the window changes size.
+    expect(getRow(CHICKEN).closest("ul")?.parentElement?.style.height).toBe("")
   })
 })

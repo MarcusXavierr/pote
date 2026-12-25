@@ -22,7 +22,7 @@ export const SCREENS: Record<Locale, Record<ScreenName, Screen>> = {
       path: "/",
       link: "Montar",
       heading: "Seu pote de hoje",
-      intro: "Seu pote tá vazio. Busque um alimento pra começar.",
+      intro: "Seu pote está vazio. Busque um alimento pra começar.",
       title: "Pote · Monte sua marmita e veja as calorias",
       description:
         "Monte sua marmita escolhendo os ingredientes e os gramas, e veja calorias, proteína, carboidrato, gordura e fibra.",

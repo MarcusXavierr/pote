@@ -19,7 +19,7 @@ import {
 } from "./testBuilder"
 import { BEANS, BROCCOLI, CARROT, CHICKEN, RICE } from "./testFoods"
 
-const EMPTY = "Seu pote tá vazio. Busque um alimento pra começar."
+const EMPTY = "Seu pote está vazio. Busque um alimento pra começar."
 const HINT = "Quanto maior o espaço, mais aquele alimento pesa no pote."
 
 const panel = page.getByRole("region", { name: "Seu pote de hoje" })

@@ -23,13 +23,19 @@ export function PotBuilder() {
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1.11fr)_minmax(0,1fr)]">
+      {/* On a phone the question about the oil opens above what the person taps in the search and in the list. The
+      browser then holds those still, and not this, unless the person is using this. */}
+      <div className="grid grid-cols-1 gap-7 not-focus-within:[overflow-anchor:none] lg:grid-cols-[minmax(0,1.11fr)_minmax(0,1fr)]">
         {isReady ? (
           <>
             <PotPanel key={view.opening} pot={view.pot} foods={view.foods} />
             <CaloriesCard
+              // The panel, next to it, has the number alone.
+              key={`calories ${view.opening}`}
               pot={view.pot}
-              onTypeKcal={(kcal) => view.edit({ type: "typeKcal", kcal })}
+              foods={view.foods}
+              goals={view.goals}
+              onEdit={view.edit}
             />
           </>
         ) : (

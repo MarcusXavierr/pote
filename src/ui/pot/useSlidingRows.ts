@@ -1,6 +1,6 @@
 import { useAnimate } from "motion/react"
 import { useEffect, useLayoutEffect, useRef } from "react"
-import { getEnterTransition } from "../animation"
+import { getEnterTransition, prefersLessMotion } from "../animation"
 
 /**
  * When a row enters or leaves a list, the others slide to their new place, and the box around the list grows or
@@ -53,7 +53,8 @@ export function useSlidingRows<Box extends HTMLElement>(ids: readonly string[]) 
   }, [list])
 
   function resize(element: HTMLElement, from: number, to: number) {
-    if (Math.abs(from - to) < 1) return
+    // Motion would write the last height after this lets go of it, and the box would keep it.
+    if (prefersLessMotion() || Math.abs(from - to) < 1) return
     element.style.height = `${from}px`
     const current = animate(element, { height: [from, to] }, getEnterTransition())
     resizing.current = current
@@ -73,6 +74,8 @@ export function useSlidingRows<Box extends HTMLElement>(ids: readonly string[]) 
       return
     }
     row.style.top = ""
+    // Motion would jump to a 0 that it already has, and not write it: the row would stay where the slide starts.
+    if (prefersLessMotion()) return
     const movement = getMovement(row)
     const from = lastTop + movement - (tops.get(row) ?? lastTop)
     if (Math.abs(from) < 1 && movement === 0) return

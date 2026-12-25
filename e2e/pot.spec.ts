@@ -1,10 +1,17 @@
 import { expect, type Page, test } from "@playwright/test"
-import { collectBrowserErrors, getBox, getMenuLink, openMenu, SCREENS } from "./screens"
+import {
+  collectBrowserErrors,
+  countDocumentLoads,
+  getBox,
+  getMenuLink,
+  openMenu,
+  SCREENS,
+} from "./screens"
 
 const TEXTS = {
   "pt-BR": {
     kcal: "Calorias do pote",
-    empty: "Seu pote tá vazio. Busque um alimento pra começar.",
+    empty: "Seu pote está vazio. Busque um alimento pra começar.",
     chicken: "Peito de frango sem pele, grelhado",
     rice: "Arroz branco, cozido",
     gramsOf: "Gramas de",
@@ -97,6 +104,49 @@ test("the pot survives a visit to the goals, a reload and the other language", a
   await page.getByRole("link", { name: "English", exact: true }).click()
   await expect(page).toHaveURL(SCREENS.en.builder.path)
   await expectPot(page, "en")
+  const setGoals = page.getByRole("link", { name: "Set goals to compare", exact: true })
+  await expect(setGoals).toHaveAttribute("href", SCREENS.en.goals.path)
+  expect(errors).toEqual([])
+})
+
+test("setting goals on the way brings the comparison and the question about the oil", async ({
+  page,
+}) => {
+  const errors = collectBrowserErrors(page)
+  const documentLoads = countDocumentLoads(page)
+  const { rice } = TEXTS["pt-BR"]
+  const protein = page.getByRole("definition").first()
+  const addOil = page.getByRole("button", { name: "Pôr 10 g de azeite", exact: true })
+  const oil = page.getByRole("textbox", { name: "Gramas de Azeite de oliva extra virgem" })
+  const undo = page.getByRole("button", { name: "Desfazer" })
+
+  await page.goto("/")
+  await add(page, rice)
+  await expect(protein).toHaveText("13 g")
+  await expect(addOil).toHaveCount(0)
+
+  await page.getByRole("link", { name: "Definir metas pra comparar", exact: true }).click()
+  await expect(page).toHaveURL(SCREENS["pt-BR"].goals.path)
+  await page.getByRole("button", { name: "Salvar metas" }).click()
+  await expect(page.getByRole("button", { name: "Metas salvas" })).toBeVisible()
+  await openMenu(page)
+  await getMenuLink(page, "pt-BR", "builder").click()
+
+  await expect(getGrams(page, "pt-BR", "rice")).toHaveValue("508")
+  await expect(protein).toContainText("de ~49 g")
+  await expect(page.getByText("Usou óleo ou azeite no preparo?")).toBeVisible()
+  await addOil.click()
+  await expect(oil).toHaveValue("10")
+  await expect(getKcal(page, "pt-BR")).toHaveValue("650")
+  await expect(addOil).toBeHidden()
+  await undo.click()
+  await expect(oil).toHaveCount(0)
+  await expect(addOil).toBeVisible()
+
+  // The history from before the visit to the goals.
+  await undo.click()
+  await expect(getGrams(page, "pt-BR", "rice")).toHaveCount(0)
+  expect(documentLoads.count).toBe(1)
   expect(errors).toEqual([])
 })
 

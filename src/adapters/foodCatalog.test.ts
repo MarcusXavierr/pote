@@ -131,6 +131,7 @@ test("a food has its values by name, in the language of the page", async () => {
     group: "starch",
     swatch: "rice",
     hasCookedVersion: false,
+    isCookingFat: false,
     per100g: { kcal: 125, protein: 0.6, carbs: 30.1, fat: 0.3, fiber: 1.6 },
   }
   assert.deepEqual(await loadCassava("pt-BR"), {
@@ -146,6 +147,14 @@ test("a raw food knows that it has a cooked version", async () => {
   const has = (name: string) => foods.find((food) => food.name === name)?.hasCookedVersion
   assert.equal(has("Mandioca, crua"), true)
   assert.equal(has("Banana-prata, crua"), false)
+})
+
+test("oils and butters are cooking fats, and bacon is not", async () => {
+  const foods = await createCatalog().load("pt-BR")
+  const isCookingFat = (id: string) => foods.find((food) => food.id === id)?.isCookingFat
+  assert.equal(isCookingFat("taco:260"), true)
+  assert.equal(isCookingFat("taco:262"), true)
+  assert.equal(isCookingFat("usda:10862"), false)
 })
 
 test("fiber that nobody measured stays unknown", async () => {

@@ -9,6 +9,9 @@ const EXIT = [0.3, 0, 1, 1] as const
 const getSeconds = (milliseconds: number) =>
   (window.matchMedia("(width < 40rem)").matches ? milliseconds * 0.8 : milliseconds) / 1000
 
+/** For a movement that does not go through a `motion` element, which already asks this. Only in the browser. */
+export const prefersLessMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
 /** The transitions of the site. Only in the browser. */
 export const getMoveTransition = () => ({ duration: getSeconds(280), ease: MOVE })
 export const getEnterTransition = () => ({ duration: getSeconds(220), ease: MOVE })

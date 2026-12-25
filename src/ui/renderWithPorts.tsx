@@ -1,4 +1,10 @@
 import { QueryClientProvider } from "@tanstack/react-query"
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from "@tanstack/react-router"
 import type { ReactNode } from "react"
 import { render } from "vitest-browser-react"
 import { AnimationProvider } from "./animation"
@@ -13,20 +19,26 @@ const EMPTY_PORTS: Ports = {
   potDraftStore: { read: async () => null, save: async () => {} },
 }
 
+/** Only for the links to have an address: the screen is what the test gives, and not a page. */
+const createTestRouter = () =>
+  createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() })
+
 /**
  * Renders with everything the app and its pages put around a screen, and these ports instead of the adapters. The
  * ports left out have nothing in them.
  */
 export function renderWithPorts(screen: ReactNode, ports: Partial<Ports>) {
   return render(
-    <QueryClientProvider client={createQueryClient()}>
-      <PortsProvider ports={{ ...EMPTY_PORTS, ...ports }}>
-        <AnimationProvider>
-          <ToastProvider>
-            <PotProvider>{screen}</PotProvider>
-          </ToastProvider>
-        </AnimationProvider>
-      </PortsProvider>
-    </QueryClientProvider>
+    <RouterContextProvider router={createTestRouter()}>
+      <QueryClientProvider client={createQueryClient()}>
+        <PortsProvider ports={{ ...EMPTY_PORTS, ...ports }}>
+          <AnimationProvider>
+            <ToastProvider>
+              <PotProvider>{screen}</PotProvider>
+            </ToastProvider>
+          </AnimationProvider>
+        </PortsProvider>
+      </QueryClientProvider>
+    </RouterContextProvider>
   )
 }

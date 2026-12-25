@@ -14,6 +14,7 @@ import {
   type MacroPreset,
   type MealSplit,
   planDay,
+  suggestGrams,
 } from "./goals.ts"
 
 const PRESETS: MacroPreset[] = ["balanced", "moreProtein", "fewerCarbs"]
@@ -232,4 +233,26 @@ for (const [preset, proteinPerKcal] of [
 
 test("typed protein is divided by the calories of the day", () => {
   assert.equal(getProteinPerKcal({ dailyKcal: 2000, macros: { kind: "typed", ...TYPED } }), 0.08)
+})
+
+test("the suggestion for any calories is their part of the day, not rounded", () => {
+  const day = { protein: 158, carbs: 236, fat: 58, fiber: 29 }
+  for (const kcal of [700, 500]) {
+    const grams = suggestGrams(DEFAULT_GOALS, kcal)
+    assert.deepEqual(
+      grams,
+      Object.fromEntries(Object.entries(day).map(([name, value]) => [name, value * (kcal / 2100)]))
+    )
+  }
+  assert.equal(Math.round(suggestGrams(DEFAULT_GOALS, 700).protein), 53)
+  assert.equal(Math.round(suggestGrams(DEFAULT_GOALS, 500).protein), 38)
+})
+
+test("a meal of the day plan has the suggestion for its calories", () => {
+  const goals: Goals = { ...DEFAULT_GOALS, split: typed(700, 500) }
+  const { suggestions } = planDay(goals)
+  assert.deepEqual(
+    suggestions.map(({ grams }) => grams),
+    [suggestGrams(goals, 700), suggestGrams(goals, 500)]
+  )
 })

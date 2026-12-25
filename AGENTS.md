@@ -67,6 +67,8 @@ The pot being edited lives in `PotProvider`, above the pages, with its history. 
 
 `layoutPot` in `src/core/domain` decides the place of each block in the drawing of the pot. `PotTray` is the large drawing, which animates and can be tapped, and `PotMiniature` is the small one, which works on a page without Motion.
 
+`compareWithGoals` in `src/core/domain` decides everything the calories card says about the goals: the bars, the calories to mention and when to ask about the oil. The oil is a question, never a warning about the fat.
+
 ### Saved data
 
 Copy the goals: `GoalsStore` (port), `goalsStore.ts` (adapter), `useGoals.ts` (hooks).
@@ -83,6 +85,7 @@ Copy the goals: `GoalsStore` (port), `goalsStore.ts` (adapter), `useGoals.ts` (h
 
 - The foods come from `FoodCatalog` (port), `foodCatalog.ts` (adapter) and `useFoods` (hook). Never load them in a route loader: the page's HTML and JavaScript must not have the dataset.
 - Fiber can be `null`, which means that nobody measured it. Show "sem dado", never 0.
+- `isCookingFat` is the category `fats` of the dataset: oils, butters and lards. The group `fat` is not the same, because it also has bacon.
 - `searchFoods` orders the results (ADR-0004, ADR-0005 and ADR-0009). To change which food comes first between equal matches, change `commonFoods.ts`.
 
 ## Tests

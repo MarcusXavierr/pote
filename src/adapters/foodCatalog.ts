@@ -9,6 +9,7 @@ const COLUMNS = [
   "id",
   "name_pt",
   "name_en",
+  "category",
   "portion_group",
   "swatch",
   "kcal",
@@ -24,6 +25,7 @@ type Row = {
   id: string
   name_pt: string
   name_en: string
+  category: string
   portion_group: FoodGroup
   swatch: string
   kcal: number
@@ -78,6 +80,7 @@ const toFood = (row: Row, locale: Locale, hasCookedVersion: boolean): Food => ({
   group: row.portion_group,
   swatch: row.swatch,
   hasCookedVersion,
+  isCookingFat: row.category === "fats",
   per100g: {
     kcal: row.kcal,
     protein: row.protein_g,

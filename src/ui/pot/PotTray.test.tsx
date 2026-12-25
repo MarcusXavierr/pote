@@ -24,7 +24,7 @@ import {
 } from "./testBuilder"
 import { BEANS, BROCCOLI, CHICKEN, RICE } from "./testFoods"
 
-const message = page.getByText(/^Seu pote tá vazio/)
+const message = page.getByText(/^Seu pote está vazio/)
 
 const findBlock = ({ id }: Food) => document.querySelector<HTMLElement>(`[data-block="${id}"]`)
 
