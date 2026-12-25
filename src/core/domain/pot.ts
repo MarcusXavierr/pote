@@ -44,7 +44,7 @@ export type PotProblem =
 export type PotChange = { pot: Pot; problem?: PotProblem }
 
 /** The grams of a fixed portion. The main foods share the calories that the portions leave. */
-const PORTIONS: Record<FoodGroup, number | "main"> = {
+export const PORTIONS: Record<FoodGroup, number | "main"> = {
   protein: "main",
   dish: "main",
   starch: "main",

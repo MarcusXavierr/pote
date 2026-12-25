@@ -1,6 +1,7 @@
 import { expect } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import type { Food } from "../../core/domain/food"
+import type { Goals } from "../../core/domain/goals"
 import type { SavedPot } from "../../core/domain/potEditor"
 import type { PotDraftStore } from "../../core/ports/PotDraftStore"
 import type { Ports } from "../ports"
@@ -35,6 +36,10 @@ export function createStore(stored: SavedPot | null = null): PotDraftStore {
     },
   }
 }
+
+export const withGoals = (goals: Goals) => ({
+  goalsStore: { read: async () => goals, save: async () => {} },
+})
 
 export async function openBuilder(ports: Partial<Ports> = {}, foods: Food[] = FOODS) {
   await renderWithPorts(<PotBuilder />, {

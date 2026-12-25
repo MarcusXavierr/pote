@@ -1,0 +1,75 @@
+import type { Food } from "./food.ts"
+import { type Goals, type Grams, planDay, suggestGrams } from "./goals.ts"
+import { addFood, getTotals, PORTIONS, type Pot } from "./pot.ts"
+
+/** Where the marker is in every bar, from 0 to 1. */
+export const MARKER_PLACE = 2 / 3
+
+/** "Azeite de oliva extra virgem". */
+const OIL_ID = "taco:260"
+/** The part of the suggested fat below which the person may have forgotten the oil. */
+const LITTLE_FAT = 1 / 2
+
+type NutrientBar = {
+  /** Not rounded: round it when showing it. */
+  goal: number
+  /** From 0 to 1. */
+  filled: number
+}
+
+export type PotComparison = {
+  /** The calories of the goals. Undefined when the pot already has the only suggested value. */
+  kcal?: { kind: "one"; kcal: number } | { kind: "perMeal"; lunch: number; dinner: number }
+  /** Undefined for a nutrient whose suggestion rounds to 0 g. */
+  bars: Record<keyof Grams, NutrientBar | undefined>
+  /** The oil to ask about, with the whole grams it would get. */
+  oil?: { food: Food; grams: number }
+}
+
+/**
+ * What the screen shows about the goals next to a pot. Undefined when the goals have no meal, which is the same as
+ * no goals. `catalog` has the foods by id.
+ */
+export function compareWithGoals(
+  pot: Pot,
+  goals: Goals,
+  catalog: ReadonlyMap<string, Food>
+): PotComparison | undefined {
+  const { suggestions, meals } = planDay(goals)
+  if (suggestions.length === 0) return undefined
+
+  const totals = getTotals(pot.foods)
+  const suggested = suggestGrams(goals, pot.kcal)
+  const compare = (nutrient: keyof Grams): NutrientBar | undefined => {
+    const goal = suggested[nutrient]
+    if (Math.round(goal) === 0) return undefined
+    return { goal, filled: Math.min((totals[nutrient] / goal) * MARKER_PLACE, 1) }
+  }
+
+  return {
+    kcal: getKcalToMention(pot.kcal, meals.lunch.kcal, meals.dinner.kcal),
+    bars: {
+      protein: compare("protein"),
+      carbs: compare("carbs"),
+      fat: compare("fat"),
+      fiber: compare("fiber"),
+    },
+    oil: totals.fat < suggested.fat * LITTLE_FAT ? findOil(pot, catalog) : undefined,
+  }
+}
+
+function getKcalToMention(potKcal: number, lunch: number, dinner: number): PotComparison["kcal"] {
+  if (lunch !== 0 && dinner !== 0 && lunch !== dinner) return { kind: "perMeal", lunch, dinner }
+  // One of them is 0, or both are the same.
+  const kcal = Math.max(lunch, dinner)
+  return kcal === potKcal ? undefined : { kind: "one", kcal }
+}
+
+/** Undefined when the person already counted a cooking fat, or when the pot would not give it a whole portion. */
+function findOil(pot: Pot, catalog: ReadonlyMap<string, Food>): PotComparison["oil"] {
+  const food = catalog.get(OIL_ID)
+  const hasCookingFat = pot.foods.some((item) => catalog.get(item.food.id)?.isCookingFat)
+  if (!food || pot.foods.length === 0 || hasCookingFat) return undefined
+  const { grams } = getTotals(addFood(pot, food).foods.filter((item) => item.food.id === OIL_ID))
+  return grams === PORTIONS[food.group] ? { food, grams } : undefined
+}

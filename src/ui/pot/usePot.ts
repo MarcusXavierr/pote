@@ -17,6 +17,8 @@ export type PotView =
       pot: Pot
       /** By id. The names and colors come from here, because the pot does not have them. */
       foods: ReadonlyMap<string, Food>
+      /** Null when there are none, or when they cannot be read. */
+      goals: Goals | null
       /** There is a saved pot that could not be read, and this empty one did not replace it yet. */
       unreadable: boolean
       canUndo: boolean
@@ -56,6 +58,7 @@ export function usePot(): PotView {
     status: "ready",
     pot: followGoals(editor.draft, goals).pot,
     foods,
+    goals,
     unreadable: editor.unreadable,
     canUndo: editor.past.length > 0,
     opening,

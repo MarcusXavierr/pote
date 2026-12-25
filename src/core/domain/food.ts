@@ -25,6 +25,8 @@ export type Food = {
   swatch: string
   /** It is raw, and another food is the same one cooked. */
   hasCookedVersion: boolean
+  /** Oils, butters and lards. Not the same as the group `fat`, which also has bacon. */
+  isCookingFat: boolean
   /** Grams, except `kcal`. `fiber` is null when nobody measured it, which is not zero. */
   per100g: { kcal: number; protein: number; carbs: number; fat: number; fiber: number | null }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, onTestFinished, test, vi } from "vitest"
 import { page } from "vitest/browser"
 import type { Food } from "../../core/domain/food"
-import { DEFAULT_GOALS, type Goals } from "../../core/domain/goals"
+import { DEFAULT_GOALS } from "../../core/domain/goals"
 import type { SavedPot } from "../../core/domain/potEditor"
 import { createSlow, expectEasyToTouch, expectEnoughContrast, returnToTab } from "../testing"
 import {
@@ -21,10 +21,11 @@ import {
   toast,
   type,
   undo,
+  withGoals,
 } from "./testBuilder"
 import { BEANS, CHICKEN, FOODS, LONG, RICE } from "./testFoods"
 
-const EMPTY = "Seu pote tá vazio. Busque um alimento pra começar."
+const EMPTY = "Seu pote está vazio. Busque um alimento pra começar."
 const DIVIDING = "Conforme você põe alimentos, os gramas se dividem sozinhos."
 const ADJUSTING = "Mudou um? Os outros se ajustam pra manter as calorias."
 const LOCKED_FULL = "Os travados já usam todas as calorias."
@@ -37,10 +38,6 @@ const rows = list.getByRole("listitem")
 const getRow = ({ id }: Food) => list.element().querySelector<HTMLElement>(`[data-food="${id}"]`)
 
 const failToSave = () => Promise.reject(new Error("full"))
-
-const withGoals = (goals: Goals) => ({
-  goalsStore: { read: async () => goals, save: async () => {} },
-})
 
 /** The foods in the order of the list, with their grams. */
 async function expectPot(expected: readonly (readonly [Food, number])[]) {

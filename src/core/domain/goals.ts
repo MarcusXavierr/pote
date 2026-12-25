@@ -71,14 +71,14 @@ export function followSuggestion(has: Record<Meal, boolean>): SuggestedSplit {
 }
 
 /** Everything the screens show about a day with these goals. */
-export function planDay({ dailyKcal, split, macros, fiber }: Goals): DayPlan {
-  const day = getDayGrams({ dailyKcal, macros, fiber })
+export function planDay(goals: Goals): DayPlan {
+  const { dailyKcal, split } = goals
   const lunch = getMealKcal("lunch", dailyKcal, split)
   const dinner = getMealKcal("dinner", dailyKcal, split)
   const left = dailyKcal - lunch - dinner
 
   return {
-    day,
+    day: getDayGrams(goals),
     meals: {
       lunch: { kcal: lunch, share: lunch / dailyKcal },
       dinner: { kcal: dinner, share: dinner / dailyKcal },
@@ -88,10 +88,15 @@ export function planDay({ dailyKcal, split, macros, fiber }: Goals): DayPlan {
       { meal: "dinner" as const, kcal: dinner },
     ]
       .filter(({ kcal }) => kcal !== 0)
-      .map(({ meal, kcal }) => ({ meal, kcal, grams: scale(day, kcal / dailyKcal) })),
+      .map(({ meal, kcal }) => ({ meal, kcal, grams: suggestGrams(goals, kcal) })),
     leftKcal: Math.max(left, 0),
     overKcal: Math.max(-left, 0),
   }
+}
+
+/** What the goals suggest for this part of the day. Not rounded: round it when showing it. */
+export function suggestGrams(goals: Omit<Goals, "split">, kcal: number): Grams {
+  return scale(getDayGrams(goals), kcal / goals.dailyKcal)
 }
 
 function getMealKcal(meal: Meal, dailyKcal: number, split: MealSplit): number {
