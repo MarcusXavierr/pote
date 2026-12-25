@@ -9,6 +9,8 @@ const PATHS = {
   alert: "M12 7v6M12 17h.01",
   plus: "M12 5v14M5 12h14",
   minus: "M5 12h14",
+  // Three dots, a little larger than the point of a line.
+  more: [5, 12, 19].map((x) => `M${x} 10.9a1.1 1.1 0 1 0 0 2.2a1.1 1.1 0 1 0 0-2.2`).join(""),
   undo: "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
   trash: "M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10.5 11v5M13.5 11v5",
   lock: `${LOCK_BODY}M8 11V7a4 4 0 0 1 8 0v4`,

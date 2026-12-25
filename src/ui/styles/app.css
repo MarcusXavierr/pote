@@ -185,9 +185,31 @@ html:has(dialog[open]) {
     }
   }
 
+  /* The menu of a card. It closes at once. Without popover it is a line of buttons in the card. */
+  .card-menu:popover-open {
+    position: absolute;
+    display: flex;
+    transition:
+      opacity 150ms cubic-bezier(0.2, 0, 0, 1),
+      translate 150ms cubic-bezier(0.2, 0, 0, 1);
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 4px;
+    }
+  }
+
+  @supports not selector(:popover-open) {
+    .card-menu {
+      display: flex;
+      flex-flow: row wrap;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .dialog,
-    .dialog-panel {
+    .dialog-panel,
+    .card-menu:popover-open {
       transition: none;
     }
   }

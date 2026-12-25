@@ -1,6 +1,8 @@
 import { useRef, useState } from "react"
+import { m } from "../../paraglide/messages.js"
 import { FoodSearch } from "../foods/FoodSearch"
 import { SaveDialog } from "../lunchboxes/SaveDialog"
+import { useLunchbox } from "../lunchboxes/useLunchboxes"
 import { CaloriesCard, LoadingCaloriesCard } from "./CaloriesCard"
 import { LoadingPotList, PotList } from "./PotList"
 import { LoadingPotPanel, PotPanel } from "./PotPanel"
@@ -11,7 +13,11 @@ export function PotBuilder() {
   const view = usePot()
   const list = useRef<HTMLDivElement>(null)
   const saveButton = useRef<HTMLButtonElement>(null)
-  const isReady = view.status === "ready"
+  // The title, the button and the dialog follow it. They wait for it, or they would change under the finger.
+  const { lunchbox, isReading } = useLunchbox(
+    view.status === "ready" ? view.draft.lunchboxId : undefined
+  )
+  const isReady = view.status === "ready" && !isReading
   // Each tap on the button opens a new dialog, even while the last one is still closing.
   const [saveDialog, setSaveDialog] = useState({ id: 0, isOpen: false })
 
@@ -38,7 +44,12 @@ export function PotBuilder() {
       <div className="grid grid-cols-1 gap-7 not-focus-within:[overflow-anchor:none] lg:grid-cols-[minmax(0,1.11fr)_minmax(0,1fr)]">
         {isReady ? (
           <>
-            <PotPanel key={view.opening} pot={view.draft.pot} foods={view.foods} />
+            <PotPanel
+              key={view.opening}
+              name={lunchbox?.name}
+              pot={view.draft.pot}
+              foods={view.foods}
+            />
             <CaloriesCard
               // The panel, next to it, has the number alone.
               key={`calories ${view.opening}`}
@@ -46,6 +57,7 @@ export function PotBuilder() {
               foods={view.foods}
               goals={view.goals}
               onEdit={view.edit}
+              saveLabel={lunchbox ? m.lunchbox_update() : m.lunchbox_save()}
               onSave={() => setSaveDialog(({ id }) => ({ id: id + 1, isOpen: true }))}
               saveButtonRef={saveButton}
             />
@@ -88,6 +100,7 @@ export function PotBuilder() {
       {isReady && saveDialog.isOpen && (
         <SaveDialog
           key={saveDialog.id}
+          lunchbox={lunchbox}
           draft={view.draft}
           foods={view.foods}
           goals={view.goals}

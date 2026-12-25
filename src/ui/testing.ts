@@ -21,12 +21,12 @@ export function expectTapArea(button: Locator, height: number) {
   }
 }
 
-/** Checks every text on the screen. */
-export async function expectEnoughContrast() {
+/** Checks every text on the screen, or only in `root`, for when it covers other texts. */
+export async function expectEnoughContrast(root: Element = document.body) {
   // In the middle of a movement the colors are not the ones people read, and one text can cover another.
   await finishMotion()
   await Promise.allSettled(document.getAnimations().map((animation) => animation.finished))
-  const { violations, incomplete, passes } = await axe.run(document.body, {
+  const { violations, incomplete, passes } = await axe.run(root, {
     runOnly: ["color-contrast"],
   })
   expect(violations).toEqual([])

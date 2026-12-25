@@ -1,10 +1,27 @@
-import { type ReactNode, type SubmitEvent, useEffect, useId, useRef, useState } from "react"
+import {
+  type ReactNode,
+  type Ref,
+  type SubmitEvent,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react"
 import { m } from "../paraglide/messages.js"
 import { IconButton } from "./Button"
 import { ToastPlace } from "./Toast"
 
+/** Closes it as the X does. */
+export type DialogHandle = { close: () => void }
+
+const SIZES = { normal: "sm:w-154", small: "sm:w-110" }
+
 type DialogProps = {
+  ref?: Ref<DialogHandle>
   title: string
+  /** "small" is for a dialog with one field. On a phone both are the same sheet. */
+  size?: keyof typeof SIZES
   children: ReactNode
   /** The button that submits. It stays in sight while the content scrolls. */
   action: ReactNode
@@ -15,15 +32,24 @@ type DialogProps = {
 
 /**
  * The only modal of the site: a window in the middle or, on a phone, a sheet from the bottom. It is open from the
- * moment it is mounted. Only the X and Esc close it, so that a tap outside does not lose what was typed. The
- * movement is in `app.css`.
+ * moment it is mounted. The person closes it only with the X and Esc, so that a tap outside does not lose what was typed.
+ * The movement is in `app.css`.
  */
-export function Dialog({ title, children, action, onSubmit, onClosed }: DialogProps) {
+export function Dialog({
+  ref,
+  title,
+  size = "normal",
+  children,
+  action,
+  onSubmit,
+  onClosed,
+}: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const content = useRef<HTMLDivElement>(null)
   const contentEnd = useRef<HTMLDivElement>(null)
   const [hasMore, setHasMore] = useState(false)
+  useImperativeHandle(ref, () => ({ close: () => dialog.current?.close() }))
 
   useEffect(() => {
     if (!contentEnd.current) return
@@ -62,7 +88,7 @@ export function Dialog({ title, children, action, onSubmit, onClosed }: DialogPr
       <form
         noValidate
         onSubmit={submit}
-        className="dialog-panel bg-surface shadow-modal mt-auto flex max-h-[92dvh] w-full flex-col rounded-t-xl sm:m-auto sm:max-h-[calc(100dvh-48px)] sm:w-154 sm:rounded-xl"
+        className={`dialog-panel bg-surface shadow-modal mt-auto flex max-h-[92dvh] w-full flex-col rounded-t-xl sm:m-auto sm:max-h-[calc(100dvh-48px)] sm:rounded-xl ${SIZES[size]}`}
       >
         <div className="relative z-10 flex items-center justify-between gap-3 px-5 pt-5 sm:px-7 sm:pt-7">
           <h2 id={titleId} className="text-title">

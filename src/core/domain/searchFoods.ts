@@ -1,5 +1,6 @@
 import { COMMON_FOODS } from "./commonFoods.ts"
 import type { Food } from "./food.ts"
+import { toWords } from "./words.ts"
 
 export type FoodMatch = {
   food: Food
@@ -83,11 +84,3 @@ function getQuality(word: string, typed: string) {
   if (word.startsWith(typed)) return 1
   return word.includes(typed) ? 2 : undefined
 }
-
-/** Without case, accents and punctuation: "Couve-flor, crua" → couve, flor, crua. */
-const toWords = (text: string) =>
-  text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .match(/[\p{L}\p{N}]+/gu) ?? []

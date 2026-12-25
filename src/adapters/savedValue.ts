@@ -18,7 +18,8 @@ type SavedValueOptions<T> = {
  * is not what it expects. It never writes, so what cannot be read stays there until the next `save`.
  *
  * `update` is for a list, where a `save` over what cannot be read would erase all of it (ADR-0010). Then it
- * changes nothing and gives "unreadable". It reads and writes in one step, so two in a row lose nothing.
+ * changes nothing and gives "unreadable". It reads and writes in one step, so two in a row lose nothing. A change
+ * that gives the same data back writes nothing.
  */
 export function savedValue<T>({
   key,
@@ -39,7 +40,7 @@ export function savedValue<T>({
     async save(data: T): Promise<void> {
       write(data)
     },
-    async update(change: (data: T | null) => T): Promise<"saved" | "unreadable"> {
+    async update(change: (data: T | null) => T | null): Promise<"saved" | "unreadable"> {
       // Outside the `try`, because a storage that refuses is not a list that cannot be read.
       const text = getStorage().getItem(key)
       let data: T | null
@@ -49,7 +50,8 @@ export function savedValue<T>({
         return "unreadable"
       }
       // No `await` since the read, or another save could enter in the middle.
-      write(change(data))
+      const changed = change(data)
+      if (changed !== null && changed !== data) write(changed)
       return "saved"
     },
   }

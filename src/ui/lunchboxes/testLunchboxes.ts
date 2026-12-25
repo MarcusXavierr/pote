@@ -3,7 +3,7 @@ import type { LunchboxStore } from "../../core/ports/LunchboxStore"
 import { createSaved } from "../pot/testBuilder"
 import { BEANS, CHICKEN, RICE } from "../pot/testFoods"
 
-/** Keeps them in memory, newest first. */
+/** Keeps them in memory, in the order stored. */
 export function createLunchboxes(...stored: Lunchbox[]): LunchboxStore & { saved: Lunchbox[] } {
   const saved = [...stored]
   return {
@@ -13,6 +13,21 @@ export function createLunchboxes(...stored: Lunchbox[]): LunchboxStore & { saved
       const index = saved.findIndex(({ id }) => id === lunchbox.id)
       saved.splice(Math.max(index, 0), index === -1 ? 0 : 1, lunchbox)
       return "saved"
+    },
+    change: async (id, fields) => {
+      const index = saved.findIndex((lunchbox) => lunchbox.id === id)
+      const [found] = saved.slice(index)
+      if (index === -1 || !found) return "missing"
+      saved[index] = { ...found, ...fields }
+      return "saved"
+    },
+    remove: async (lunchbox) => {
+      const index = saved.findIndex(({ id }) => id === lunchbox.id)
+      const [removed = lunchbox] = index === -1 ? [] : saved.splice(index, 1)
+      return async () => {
+        if (!saved.some(({ id }) => id === removed.id)) saved.unshift(removed)
+        return "saved"
+      }
     },
   }
 }

@@ -2,7 +2,7 @@ import { expect } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import type { Food } from "../../core/domain/food"
 import type { Goals } from "../../core/domain/goals"
-import type { SavedPot } from "../../core/domain/potEditor"
+import type { SavedDraft, SavedPot } from "../../core/domain/potEditor"
 import type { PotDraftStore } from "../../core/ports/PotDraftStore"
 import type { Ports } from "../ports"
 import { renderWithPorts } from "../renderWithPorts"
@@ -27,12 +27,12 @@ export const getMore = (food: Food) => getButton("Mais 5 g de", food)
 export const getAdd = (food: Food) => getButton("Pôr no pote:", food)
 export const getInPot = (food: Food) => getButton("No pote:", food)
 
-export function createStore(stored: SavedPot | null = null): PotDraftStore {
+export function createStore(stored: SavedDraft | null = null): PotDraftStore {
   let saved = stored
   return {
     read: async () => saved,
-    save: async (pot) => {
-      saved = pot
+    save: async (draft) => {
+      saved = draft
     },
   }
 }

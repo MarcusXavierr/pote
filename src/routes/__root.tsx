@@ -1,6 +1,7 @@
 import nunitoLatin from "@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2?url"
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router"
 import { getLocale } from "../paraglide/runtime.js"
+import { DeletedLunchboxesProvider } from "../ui/lunchboxes/DeletedLunchboxes"
 import { NewLunchboxProvider } from "../ui/lunchboxes/NewLunchbox"
 import { PotProvider } from "../ui/pot/PotProvider"
 import { SiteFooter } from "../ui/SiteFooter"
@@ -49,17 +50,19 @@ function RootDocument() {
       </head>
       <body>
         <ToastProvider>
-          <PotProvider>
-            <NewLunchboxProvider>
-              <div className="mx-auto flex max-w-[1140px] flex-col gap-8 px-4 pt-4 pb-18 sm:px-6 sm:pt-7">
-                <SiteHeader />
-                <main>
-                  <Outlet />
-                </main>
-                <SiteFooter />
-              </div>
-            </NewLunchboxProvider>
-          </PotProvider>
+          <DeletedLunchboxesProvider>
+            <PotProvider>
+              <NewLunchboxProvider>
+                <div className="mx-auto flex max-w-[1140px] flex-col gap-8 px-4 pt-4 pb-18 sm:px-6 sm:pt-7">
+                  <SiteHeader />
+                  <main>
+                    <Outlet />
+                  </main>
+                  <SiteFooter />
+                </div>
+              </NewLunchboxProvider>
+            </PotProvider>
+          </DeletedLunchboxesProvider>
         </ToastProvider>
         {isUnknownUrl ? null : <Scripts />}
       </body>

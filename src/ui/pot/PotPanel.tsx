@@ -11,10 +11,15 @@ import { Placeholder } from "../Placeholder"
 import { FoodAmount } from "./FoodAmount"
 import { LoadingPotTray, PotTray, type PotTrayFood } from "./PotTray"
 
-type PotPanelProps = { pot: Pot; foods: ReadonlyMap<string, Food> }
+type PotPanelProps = {
+  /** Of the lunchbox it came from. Undefined for a pot that is not saved. */
+  name: string | undefined
+  pot: Pot
+  foods: ReadonlyMap<string, Food>
+}
 
 /** The drawing of the pot, with its weight. A tap on a block explains it below the tray. */
-export function PotPanel({ pot, foods }: PotPanelProps) {
+export function PotPanel({ name, pot, foods }: PotPanelProps) {
   const title = useRef<HTMLHeadingElement>(null)
   const [tappedId, setTappedId] = useState<string>()
   const { grams } = getTotals(pot.foods)
@@ -36,6 +41,7 @@ export function PotPanel({ pot, foods }: PotPanelProps) {
   return (
     <PanelFrame
       titleRef={title}
+      name={name}
       weight={
         grams !== 0 && (
           <p className={WEIGHT}>
@@ -92,18 +98,25 @@ const BelowTray = ({ isOpen, className = "", children }: BelowTrayProps) => (
 
 type PanelFrameProps = {
   titleRef?: Ref<HTMLHeadingElement>
+  name?: string
   weight: ReactNode
   children: ReactNode
 }
 
-const PanelFrame = ({ titleRef, weight, children }: PanelFrameProps) => (
+const PanelFrame = ({ titleRef, name, weight, children }: PanelFrameProps) => (
   <section
     aria-labelledby="pot-panel"
     className="bg-brand-tint overflow-clip rounded-xl p-4.5 sm:p-7"
   >
     <div className="mb-4.5 flex items-baseline justify-between gap-3 sm:mb-6">
-      <h1 id="pot-panel" ref={titleRef} tabIndex={-1} className="text-title max-sm:text-[1.375rem]">
-        {m.builder_title()}
+      <h1
+        id="pot-panel"
+        ref={titleRef}
+        tabIndex={-1}
+        // The padding is for the ends of the letters, taller than the line, which the cut would take too.
+        className="text-title -my-1 min-w-0 truncate py-1 max-sm:text-[1.375rem]"
+      >
+        {name ?? m.builder_title()}
       </h1>
       {weight}
     </div>

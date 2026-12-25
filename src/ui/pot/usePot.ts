@@ -93,7 +93,9 @@ function openEditor(
 ): PotEditor {
   const restored = saved && restorePot(saved, foods)
   return {
-    draft: restored ?? { pot: startPot(goals), kcalTyped: false },
+    draft: restored
+      ? { ...restored, lunchboxId: saved.lunchboxId }
+      : { pot: startPot(goals), kcalTyped: false },
     past: [],
     changed: false,
     unreadable: saved !== null && !restored,

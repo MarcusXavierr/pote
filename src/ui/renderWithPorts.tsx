@@ -8,6 +8,7 @@ import {
 import type { ReactNode } from "react"
 import { render } from "vitest-browser-react"
 import { AnimationProvider } from "./animation"
+import { DeletedLunchboxesProvider } from "./lunchboxes/DeletedLunchboxes"
 import { NewLunchboxProvider } from "./lunchboxes/NewLunchbox"
 import { type Ports, PortsProvider } from "./ports"
 import { PotProvider } from "./pot/PotProvider"
@@ -21,6 +22,8 @@ const EMPTY_PORTS: Ports = {
   lunchboxStore: {
     read: async () => ({ lunchboxes: [], damaged: 0 }),
     save: async () => "saved",
+    change: async () => "missing",
+    remove: async () => async () => "saved",
   },
 }
 
@@ -39,9 +42,11 @@ export function renderWithPorts(screen: ReactNode, ports: Partial<Ports>) {
         <PortsProvider ports={{ ...EMPTY_PORTS, ...ports }}>
           <AnimationProvider>
             <ToastProvider>
-              <PotProvider>
-                <NewLunchboxProvider>{screen}</NewLunchboxProvider>
-              </PotProvider>
+              <DeletedLunchboxesProvider>
+                <PotProvider>
+                  <NewLunchboxProvider>{screen}</NewLunchboxProvider>
+                </PotProvider>
+              </DeletedLunchboxesProvider>
             </ToastProvider>
           </AnimationProvider>
         </PortsProvider>

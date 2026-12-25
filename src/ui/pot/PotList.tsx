@@ -10,9 +10,9 @@ import { Button } from "../Button"
 import { formatWhole } from "../formatWhole"
 import { Notice } from "../Notice"
 import { Placeholder } from "../Placeholder"
+import { useSlidingItems } from "../useSlidingItems"
 import { WhileReading } from "../WhileReading"
 import { PotRow } from "./PotRow"
-import { useSlidingRows } from "./useSlidingRows"
 
 type PotListProps = {
   pot: Pot
@@ -26,7 +26,7 @@ type PotListProps = {
 export function PotList({ pot, foods, unreadable, canUndo, onEdit }: PotListProps) {
   const title = useRef<HTMLHeadingElement>(null)
   const isEmpty = pot.foods.length === 0
-  const { list, box } = useSlidingRows<HTMLDivElement>(pot.foods.map(({ food }) => food.id))
+  const { list, box } = useSlidingItems<HTMLDivElement>(pot.foods.map(({ food }) => food.id))
   const rows = pot.foods.flatMap((item) => {
     const food = foods.get(item.food.id)
     return food ? [{ item, food }] : []
