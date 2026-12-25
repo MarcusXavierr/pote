@@ -121,6 +121,12 @@ export function getDayGrams({ dailyKcal, macros, fiber }: Omit<Goals, "split">):
   }
 }
 
+/** Grams of protein for each kcal of the day, not rounded. */
+export function getProteinPerKcal({ dailyKcal, macros }: Pick<Goals, "dailyKcal" | "macros">) {
+  if (macros.kind === "typed") return macros.protein / dailyKcal
+  return PRESET_PERCENT[macros.preset].protein / (100 * KCAL_PER_GRAM.protein)
+}
+
 export const getMacroKcal = (macro: Macro, grams: number) => grams * KCAL_PER_GRAM[macro]
 
 const getTotalKcal = ({ protein, carbs, fat }: MacroGrams) =>

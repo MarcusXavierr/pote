@@ -1,3 +1,17 @@
+export type FoodGroup =
+  | "starch"
+  | "beans"
+  | "protein"
+  | "dish"
+  | "vegetable"
+  | "fat"
+  | "sauce"
+  | "nuts"
+  | "cheese"
+  | "sweet"
+  | "fruit"
+  | "drink"
+
 export type Food = {
   /** Permanent: it is what a saved pot keeps. */
   id: string
@@ -5,6 +19,8 @@ export type Food = {
   name: string
   /** Other names people use. Empty in English. */
   aliases: readonly string[]
+  /** Decides its part of a pot. It is not the category of the dataset. */
+  group: FoodGroup
   /** Paint with `var(--food-<swatch>)`. */
   swatch: string
   /** It is raw, and another food is the same one cooked. */
