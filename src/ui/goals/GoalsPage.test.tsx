@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser"
 import { DEFAULT_GOALS, type Goals } from "../../core/domain/goals"
 import type { GoalsStore } from "../../core/ports/GoalsStore"
 import { renderWithPorts } from "../renderWithPorts"
-import { expectEasyToTouch, expectEnoughContrast } from "../testing"
+import { createSlow, expectEasyToTouch, expectEnoughContrast } from "../testing"
 import { GoalsPage } from "./GoalsPage"
 
 const DAY_ERROR = "Digite um número maior que zero."
@@ -51,19 +51,6 @@ function createStore(saved: Goals | null = null): GoalsStore {
     read: async () => goals,
     save: async (next) => {
       goals = next
-    },
-  }
-}
-
-/** A read or a save that ends only when the test says so. */
-function createSlow<T>() {
-  const listeners: ((value: T) => void)[] = []
-  return {
-    promise: new Promise<T>((resolve) => {
-      listeners.push(resolve)
-    }),
-    finish: (value: T) => {
-      for (const listener of listeners) listener(value)
     },
   }
 }

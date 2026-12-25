@@ -23,6 +23,15 @@ const LANGUAGES: Record<Locale, { name: string; short: string; other: Locale }> 
 const getLanguageLink = (page: Page, locale: Locale) =>
   page.getByRole("link", { name: LANGUAGES[locale].name, exact: true })
 
+/** The licenses of the food values ask for these on every page, as the file has them. */
+const CREDITS = [
+  "NEPA/UNICAMP. Tabela Brasileira de Composição de Alimentos (TACO). 4ª edição revisada e ampliada. Campinas, 2011.",
+  "U.S. Department of Agriculture, Agricultural Research Service. FoodData Central. fdc.nal.usda.gov.",
+]
+
+const expectCredits = (page: Page) =>
+  expect(page.getByRole("contentinfo").getByRole("listitem")).toHaveText(CREDITS)
+
 const getAlternates = (page: Page) =>
   page
     .locator('link[rel="alternate"]')
@@ -48,6 +57,8 @@ test.describe("without JavaScript", () => {
           "content",
           description
         )
+
+        await expectCredits(page)
 
         await openMenu(page)
         for (const target of SCREEN_NAMES) {
@@ -220,6 +231,7 @@ for (const url of ["/nao/existe", "/en/nada", "/en/goals/extra"]) {
       "href",
       "/en"
     )
+    await expectCredits(page)
     await openMenu(page)
     for (const locale of LOCALES) {
       const link = getLanguageLink(page, locale)

@@ -14,6 +14,7 @@ An accepted ADR is immutable. When a decision changes, do not edit the old recor
 | [0006](0006-translate-the-interface-with-paraglide.md) | Translate the interface with Paraglide | accepted |
 | [0007](0007-give-each-language-its-own-urls.md) | Give each language its own URLs | accepted |
 | [0008](0008-store-each-value-as-versioned-json-and-never-erase-what-cannot-be-read.md) | Store each value as versioned JSON and never erase what cannot be read | accepted |
+| [0009](0009-order-equal-matches-by-common-foods-then-by-how-they-are-written.md) | Order equal matches by common foods, then by how they are written | accepted |
 
 ## Adding one
 

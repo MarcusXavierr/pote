@@ -8,7 +8,10 @@ type NoticeProps = {
   className?: string
 }
 
-/** Something worth knowing that blocks nothing, such as going over a goal. Never an error. */
+/**
+ * Something worth knowing that blocks nothing, such as going over a goal, or a failure that its action
+ * solves. The error of a field goes in the field.
+ */
 export function Notice({ children, action, className = "" }: NoticeProps) {
   return (
     <div

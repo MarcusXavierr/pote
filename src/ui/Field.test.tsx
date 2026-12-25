@@ -222,6 +222,20 @@ test("the search field takes what is typed", async () => {
   await expect.element(search).toHaveValue("abóbora")
 })
 
+test("the search field can be cleared, and keeps the focus to type again", async () => {
+  await render(<EditableSearch />)
+  const search = page.getByRole("searchbox", { name: "Buscar alimento" })
+  const clear = page.getByRole("button", { name: "Limpar busca" })
+  await expect.element(clear).not.toBeInTheDocument()
+
+  await search.fill("abóbora")
+  expectEasyToTouch([clear])
+  await clear.click()
+  await expect.element(search).toHaveValue("")
+  await expect.element(search).toHaveFocus()
+  await expect.element(clear).not.toBeInTheDocument()
+})
+
 test("every field is big enough to touch", async () => {
   await render(EVERY_FIELD)
   const inputs = [...page.getByRole("textbox").all(), ...page.getByRole("searchbox").all()]

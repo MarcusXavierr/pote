@@ -1,5 +1,8 @@
 import { QueryClientProvider } from "@tanstack/react-query"
 import { createRouter } from "@tanstack/react-router"
+import { createFoodCatalog } from "./adapters/foodCatalog"
+import { sources } from "./adapters/foods.json"
+import foodsUrl from "./adapters/foods.json?url"
 import { createGoalsStore } from "./adapters/goalsStore"
 import { deLocalizeUrl, localizeUrl } from "./paraglide/runtime.js"
 import { routeTree } from "./routeTree.gen"
@@ -8,7 +11,10 @@ import { createQueryClient } from "./ui/queryClient"
 
 export function getRouter() {
   const queryClient = createQueryClient()
-  const ports: Ports = { goalsStore: createGoalsStore() }
+  const ports: Ports = {
+    goalsStore: createGoalsStore(),
+    foodCatalog: createFoodCatalog({ url: foodsUrl, sources: Object.values(sources) }),
+  }
 
   return createRouter({
     routeTree,
