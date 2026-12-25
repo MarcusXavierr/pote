@@ -1,16 +1,24 @@
 import { useEffect, useRef, useState } from "react"
+import { flushSync } from "react-dom"
+import type { Food } from "../../core/domain/food"
 import { searchFoods } from "../../core/domain/searchFoods"
 import { m } from "../../paraglide/messages.js"
 import { Button } from "../Button"
 import { SearchField } from "../Field"
 import { formatWhole } from "../formatWhole"
 import { Notice } from "../Notice"
-import { FoodResults, LoadingFoodResults } from "./FoodResults"
+import { FoodResults, LoadingFoodResults, type PotOfSearch } from "./FoodResults"
 import { useFoods } from "./useFoods"
 
-/** The panel where people find a food by any of its names. */
-export function FoodSearch() {
+type FoodSearchProps = {
+  /** What the search does with the pot. Undefined while the pot is being read. */
+  pot: PotOfSearch | undefined
+}
+
+/** The panel where people find a food by any of its names, and put it in the pot. */
+export function FoodSearch({ pot }: FoodSearchProps) {
   const [text, setText] = useState("")
+  const [added, setAdded] = useState("")
   const title = useRef<HTMLHeadingElement>(null)
   const field = useRef<HTMLInputElement>(null)
   const { data: foods, isPending, isError, refetch } = useFoods()
@@ -27,6 +35,26 @@ export function FoodSearch() {
     title.current?.focus({ preventScroll: true })
   }
 
+  function add(food: Food) {
+    flushSync(() => {
+      pot?.add(food)
+      setAdded(m.foods_added({ food: food.name }))
+      setText("")
+    })
+    const heading = title.current
+    if (!heading) return
+    // Not the field: on a phone, the keyboard would cover the new row.
+    heading.focus({ preventScroll: true })
+    // Without the results the page is shorter, and the browser can leave it anywhere.
+    if (heading.getBoundingClientRect().top < 0) heading.scrollIntoView({ behavior: "instant" })
+  }
+
+  function type(typed: string) {
+    setText(typed)
+    // So that adding the same food again is announced again.
+    setAdded("")
+  }
+
   return (
     <section aria-labelledby="food-search" className="flex flex-col gap-3">
       <h2 id="food-search" ref={title} tabIndex={-1} className="text-section">
@@ -36,13 +64,12 @@ export function FoodSearch() {
         ref={field}
         label={m.foods_search()}
         value={text}
-        onChange={setText}
+        onChange={type}
         autoComplete="off"
       />
       {/* Always here, because screen readers only announce what changes in it. */}
       <output className={found?.length === 0 ? "text-support text-ink-muted px-4" : "sr-only"}>
-        {found?.length === 0 && m.foods_none()}
-        {found && found.length > 0 && m.foods_found({ count: formatWhole(found.length) })}
+        {found ? describeCount(found.length) : added}
       </output>
       {isError && (
         <Notice
@@ -57,7 +84,12 @@ export function FoodSearch() {
       )}
       {isPending && matches && <LoadingFoodResults />}
       {/* The key opens the first result of each new search. */}
-      {found && found.length > 0 && <FoodResults key={text} matches={found} />}
+      {found && found.length > 0 && (
+        <FoodResults key={text} matches={found} pot={pot && { ...pot, add }} />
+      )}
     </section>
   )
 }
+
+const describeCount = (count: number) =>
+  count === 0 ? m.foods_none() : m.foods_found({ count: formatWhole(count) })

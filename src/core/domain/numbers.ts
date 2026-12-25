@@ -1,23 +1,25 @@
 import type { Locale } from "./locale.ts"
 
-const SEPARATORS = {
-  "pt-BR": { group: ".", decimal: "," },
-  en: { group: ",", decimal: "." },
-} satisfies Record<Locale, { group: string; decimal: string }>
+const DECIMAL_SEPARATORS: Record<Locale, string> = { "pt-BR": ",", en: "." }
 
-/** At most `decimals` places, no trailing zeros: (41.6, "pt-BR", 1) → "41,6"; (2100, "en") → "2,100". */
+/**
+ * At most `decimals` places, no trailing zeros and no thousands separator: (41.6, "pt-BR", 1) → "41,6";
+ * (2100, "en") → "2100".
+ */
 export function formatNumber(value: number, locale: Locale, decimals = 0): string {
-  return new Intl.NumberFormat(locale, { maximumFractionDigits: decimals }).format(value)
+  return new Intl.NumberFormat(locale, {
+    maximumFractionDigits: decimals,
+    useGrouping: false,
+  }).format(value)
 }
 
 /**
- * What a person typed, or undefined when it is not a number in this locale. "2.100" in pt-BR → 2100.
- * It never guesses: "41.6" and "0.500" in pt-BR are undefined. The range, such as "above zero", is up to the caller.
+ * What a person typed, or undefined when it is not a number in this locale. It never guesses: "41.6" and
+ * "2.100" in pt-BR are undefined. The range, such as "above zero", is up to the caller.
  */
 export function parseNumber(text: string, locale: Locale): number | undefined {
-  const { group, decimal } = SEPARATORS[locale]
+  const separator = DECIMAL_SEPARATORS[locale]
   const typed = text.trim()
-  const pattern = new RegExp(`^-?([1-9]\\d{0,2}([${group}]\\d{3})+|\\d+)([${decimal}]\\d+)?$`)
-  if (!pattern.test(typed)) return undefined
-  return Number(typed.replaceAll(group, "").replace(decimal, "."))
+  if (!new RegExp(`^-?\\d+([${separator}]\\d+)?$`).test(typed)) return undefined
+  return Number(typed.replace(separator, "."))
 }

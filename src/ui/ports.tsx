@@ -1,9 +1,14 @@
 import { createContext, type ReactNode, useContext } from "react"
 import type { FoodCatalog } from "../core/ports/FoodCatalog"
 import type { GoalsStore } from "../core/ports/GoalsStore"
+import type { PotDraftStore } from "../core/ports/PotDraftStore"
 
 /** What the interface needs from outside the app. `src/router.tsx` picks each one. */
-export type Ports = { goalsStore: GoalsStore; foodCatalog: FoodCatalog }
+export type Ports = {
+  goalsStore: GoalsStore
+  foodCatalog: FoodCatalog
+  potDraftStore: PotDraftStore
+}
 
 const PortsContext = createContext<Ports | null>(null)
 

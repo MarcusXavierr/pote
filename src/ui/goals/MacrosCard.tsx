@@ -27,7 +27,7 @@ const COLORS = {
   fiber: "bg-macro-fiber",
 }
 
-/** Where the 14 g of fiber for each 1,000 kcal come from. Both pages state the number. */
+/** Where the 14 g of fiber for each 1000 kcal come from. Both pages state the number. */
 const FIBER_SOURCES = {
   "pt-BR": "https://www.scielo.br/j/abem/a/PZdwfM5xZKG8BmB9YH59crf/?lang=pt",
   en: "https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/reference-values-macronutrients.html",

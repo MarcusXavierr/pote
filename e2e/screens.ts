@@ -21,10 +21,10 @@ export const SCREENS: Record<Locale, Record<ScreenName, Screen>> = {
       path: "/",
       link: "Montar",
       heading: "Seu pote de hoje",
-      intro: "Escolha os ingredientes e as gramas pra ver as calorias e os macros da marmita.",
+      intro: "Escolha os ingredientes e os gramas pra ver as calorias e os macros da marmita.",
       title: "Pote · Monte sua marmita e veja as calorias",
       description:
-        "Monte sua marmita escolhendo os ingredientes e as gramas, e veja calorias, proteína, carboidrato, gordura e fibra.",
+        "Monte sua marmita escolhendo os ingredientes e os gramas, e veja calorias, proteína, carboidrato, gordura e fibra.",
     },
     lunchboxes: {
       path: "/marmitas",
@@ -32,7 +32,7 @@ export const SCREENS: Record<Locale, Record<ScreenName, Screen>> = {
       heading: "Minhas marmitas",
       intro: "As marmitas que você salvar aparecem aqui.",
       title: "Minhas marmitas · Pote",
-      description: "As marmitas que você salvou, prontas pra usar de novo e ajustar as gramas.",
+      description: "As marmitas que você salvou, prontas pra usar de novo e ajustar os gramas.",
     },
     goals: {
       path: "/metas",

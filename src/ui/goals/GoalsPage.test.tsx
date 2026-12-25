@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser"
 import { DEFAULT_GOALS, type Goals } from "../../core/domain/goals"
 import type { GoalsStore } from "../../core/ports/GoalsStore"
 import { renderWithPorts } from "../renderWithPorts"
-import { createSlow, expectEasyToTouch, expectEnoughContrast } from "../testing"
+import { createSlow, expectEasyToTouch, expectEnoughContrast, returnToTab } from "../testing"
 import { GoalsPage } from "./GoalsPage"
 
 const DAY_ERROR = "Digite um número maior que zero."
@@ -18,8 +18,8 @@ const SAVED: Goals = {
 }
 
 const TYPED_MACROS = { kind: "typed", protein: 160, carbs: 240, fat: 60 } as const
-const OVER_BY_40 = "Seus macros somam 2.140 kcal, 40 a mais que a meta."
-const RECOMMENDATION = /^Recomendado: 14 g de fibra a cada 1\.000 kcal\./
+const OVER_BY_40 = "Seus macros somam 2140 kcal, 40 a mais que a meta."
+const RECOMMENDATION = /^Recomendado: 14 g de fibra a cada 1000 kcal\./
 const SOURCE = "https://www.scielo.br/j/abem/a/PZdwfM5xZKG8BmB9YH59crf/?lang=pt"
 const PRESETS = ["Equilibrado", "Mais proteína", "Menos carbo"]
 
@@ -84,9 +84,6 @@ async function expectNoPreset() {
   for (const name of PRESETS) await expect.element(getPreset(name)).not.toBeChecked()
 }
 
-/** What the browser sends when the person comes back to the tab. The goals are read again. */
-const returnToTab = () => window.dispatchEvent(new Event("visibilitychange"))
-
 async function useNarrowPhone() {
   const { innerWidth, innerHeight } = window
   onTestFinished(() => page.viewport(innerWidth, innerHeight))
@@ -101,9 +98,9 @@ const getCardHeights = () =>
   [...document.querySelectorAll("section")].map((card) => card.getBoundingClientRect().height)
 
 describe("the split", () => {
-  test("starts with the suggestion for 2,100 kcal", async () => {
+  test("starts with the suggestion for 2100 kcal", async () => {
     await openGoals()
-    await expectFields({ day: "2.100", lunch: "650", dinner: "650", rest: "800" })
+    await expectFields({ day: "2100", lunch: "650", dinner: "650", rest: "800" })
     await expect.element(lunch).toHaveAccessibleDescription("kcal 31% do dia")
   })
 
@@ -115,13 +112,13 @@ describe("the split", () => {
     await dinner.fill("0")
     await expect.element(getSuggestion("Almoço")).toBeVisible()
     await expect.element(getSuggestion("Janta")).not.toBeInTheDocument()
-    await expectFields({ lunch: "500", dinner: "0", rest: "1.100" })
+    await expectFields({ lunch: "500", dinner: "0", rest: "1100" })
 
     await day.fill("2000")
-    await expectFields({ lunch: "500", dinner: "0", rest: "1.500" })
+    await expectFields({ lunch: "500", dinner: "0", rest: "1500" })
 
     await suggestSplit.click()
-    await expectFields({ lunch: "620", dinner: "0", rest: "1.380" })
+    await expectFields({ lunch: "620", dinner: "0", rest: "1380" })
   })
 
   test("passing through a meal at 0 does not stop the other from following the day", async () => {
@@ -130,13 +127,13 @@ describe("the split", () => {
     await dinner.click()
     await userEvent.tab()
     await day.fill("1600")
-    await expectFields({ lunch: "500", dinner: "0", rest: "1.100" })
+    await expectFields({ lunch: "500", dinner: "0", rest: "1100" })
   })
 
   test("an empty dinner becomes 0 when the person leaves it", async () => {
     await openGoals()
     await dinner.fill("")
-    await expect.element(rest).toHaveValue("1.450")
+    await expect.element(rest).toHaveValue("1450")
     await expect.element(dinner).toHaveValue("")
     await userEvent.tab()
     await expect.element(dinner).toHaveValue("0")
@@ -146,7 +143,7 @@ describe("the split", () => {
     await openGoals()
     await day.fill("2350,4")
     await userEvent.tab()
-    await expect.element(day).toHaveValue("2.350")
+    await expect.element(day).toHaveValue("2350")
   })
 
   test("with both meals at 0 it says what to do, and the button fills both", async () => {
@@ -154,7 +151,7 @@ describe("the split", () => {
     await lunch.fill("0")
     await dinner.fill("0")
     await expect.element(page.getByText(NOTHING_TO_SUGGEST)).toBeVisible()
-    await expect.element(rest).toHaveValue("2.100")
+    await expect.element(rest).toHaveValue("2100")
 
     await suggestSplit.click()
     await expectFields({ lunch: "650", dinner: "650", rest: "800" })
@@ -178,19 +175,19 @@ describe("the split", () => {
     await lunch.fill("1300")
     await dinner.fill("1000")
     await expect
-      .element(page.getByText("Almoço e janta somam 2.300 kcal, 200 a mais que a meta."))
+      .element(page.getByText("Almoço e janta somam 2300 kcal, 200 a mais que a meta."))
       .toBeVisible()
     await expect.element(rest).toHaveValue("0")
 
     await dinner.fill("0")
     await lunch.fill("2200")
     await expect
-      .element(page.getByText("O almoço tem 2.200 kcal, 100 a mais que a meta."))
+      .element(page.getByText("O almoço tem 2200 kcal, 100 a mais que a meta."))
       .toBeVisible()
     await lunch.fill("0")
     await dinner.fill("2300")
     await expect
-      .element(page.getByText("A janta tem 2.300 kcal, 200 a mais que a meta."))
+      .element(page.getByText("A janta tem 2300 kcal, 200 a mais que a meta."))
       .toBeVisible()
 
     await save.click()
@@ -265,7 +262,7 @@ describe("the macros", () => {
     await expectNoPreset()
     await expect.element(page.getByText(OVER_BY_40)).toBeVisible()
 
-    await page.getByRole("button", { name: "Ajustar pra 2.100" }).click()
+    await page.getByRole("button", { name: "Ajustar pra 2100" }).click()
     await expectMacros({ protein: "157", carbs: "236", fat: "59" })
     await expect.element(gapNotice).not.toBeInTheDocument()
     await expectNoPreset()
@@ -290,7 +287,7 @@ describe("the macros", () => {
       await expect.element(card.getByText(text, { exact: true })).toBeVisible()
     }
     await expect.element(card).toMatchTextContent("650 kcal")
-    await expectFields({ day: "2.100", lunch: "650", dinner: "0", rest: "1.450" })
+    await expectFields({ day: "2100", lunch: "650", dinner: "0", rest: "1450" })
     await expect.element(lunch).toHaveAccessibleDescription("kcal 31% do dia")
     // The bar of the day.
     await expect.element(page.getByText("Almoço · 650")).toBeInTheDocument()
@@ -315,7 +312,7 @@ describe("the macros", () => {
     await day.fill("2200")
     await expectMacros({ protein: "151", carbs: "225", fat: "56" })
     await expect
-      .element(page.getByText("Seus macros somam 2.008 kcal, 192 a menos que a meta."))
+      .element(page.getByText("Seus macros somam 2008 kcal, 192 a menos que a meta."))
       .toBeVisible()
   })
 
@@ -323,7 +320,7 @@ describe("the macros", () => {
     const store = await openGoals()
     await typeMacros({ protein: "0", carbs: "0", fat: "0" })
     await expect
-      .element(page.getByText("Seus macros somam 0 kcal, 2.100 a menos que a meta."))
+      .element(page.getByText("Seus macros somam 0 kcal, 2100 a menos que a meta."))
       .toBeVisible()
     await expect.element(adjust).not.toBeInTheDocument()
     await expect.element(fat).toHaveAccessibleDescription(/0 kcal.*0%$/)
@@ -370,7 +367,7 @@ describe("the macros", () => {
     await protein.fill("300")
     await expectMacros({ protein: "300", carbs: "236", fat: "58" })
     await expect.element(gapNotice).not.toBeInTheDocument()
-    await expect.element(protein).toHaveAccessibleDescription(/1\.200 kcal.*45%$/)
+    await expect.element(protein).toHaveAccessibleDescription(/1200 kcal.*45%$/)
     await day.fill("2100")
     await expect.element(gapNotice).toBeVisible()
   })
@@ -499,7 +496,7 @@ describe("saving", () => {
     await expect.element(saved).toBeVisible()
     await expect.element(page.getByRole("status")).toHaveTextContent("Metas salvas")
     await expect.element(cancel).toBeDisabled()
-    await expect.element(day).toHaveValue("2.000")
+    await expect.element(day).toHaveValue("2000")
     expect(await store.read()).toEqual({
       ...DEFAULT_GOALS,
       dailyKcal: 2000,
@@ -523,7 +520,7 @@ describe("saving", () => {
     await expect
       .element(page.getByRole("alert"))
       .toMatchTextContent("Não deu pra salvar. Tenta de novo.")
-    await expect.element(day).toHaveValue("1.800")
+    await expect.element(day).toHaveValue("1800")
     await expect.element(cancel).toBeEnabled()
   })
 
@@ -540,7 +537,7 @@ describe("saving", () => {
     await expect.element(save, { timeout: 500 }).toBeVisible()
     await expect.element(day).toHaveValue("1900")
     await cancel.click()
-    await expect.element(day).toHaveValue("2.000")
+    await expect.element(day).toHaveValue("2000")
   })
 
   test("cancel goes back to the saved goals", async () => {
@@ -549,7 +546,7 @@ describe("saving", () => {
     await day.fill("1500")
     await lunch.fill("")
     await cancel.click()
-    await expectFields({ day: "2.000", lunch: "700", dinner: "500", rest: "800" })
+    await expectFields({ day: "2000", lunch: "700", dinner: "500", rest: "800" })
     await expect.element(cancel).toBeDisabled()
   })
 
@@ -572,11 +569,11 @@ describe("reading", () => {
     await expect.element(page.getByText("Sugestão por marmita")).toBeVisible()
     await expect.element(page.getByRole("textbox")).not.toBeInTheDocument()
     await expect.element(page.getByRole("button")).not.toBeInTheDocument()
-    await expect.element(page.getByText("2.100")).not.toBeInTheDocument()
+    await expect.element(page.getByText("2100")).not.toBeInTheDocument()
     await expectEnoughContrast()
 
     reading.finish(SAVED)
-    await expectFields({ day: "2.000", lunch: "700", dinner: "500", rest: "800" })
+    await expectFields({ day: "2000", lunch: "700", dinner: "500", rest: "800" })
   })
 
   for (const size of ["this size", "the narrowest phone"]) {
@@ -601,20 +598,20 @@ describe("reading", () => {
     await openGoals(store)
     await store.save({ ...SAVED, dailyKcal: 1700 })
     returnToTab()
-    await expect.element(day).toHaveValue("1.700")
+    await expect.element(day).toHaveValue("1700")
 
     await day.fill("1500")
     await store.save({ ...SAVED, dailyKcal: 1800 })
     returnToTab()
     await expect.element(day).toHaveValue("1500")
     await cancel.click()
-    await expect.element(day).toHaveValue("1.800")
+    await expect.element(day).toHaveValue("1800")
   })
 
   test("goals that cannot be read show a notice until the person saves", async () => {
     await openGoals({ ...createStore(), read: () => Promise.reject(new Error("damaged")) })
     await expect.element(page.getByText(UNREADABLE)).toBeVisible()
-    await expect.element(day).toHaveValue("2.100")
+    await expect.element(day).toHaveValue("2100")
     await save.click()
     await expect.element(page.getByText(UNREADABLE)).not.toBeInTheDocument()
   })
@@ -668,7 +665,7 @@ describe("on the narrowest phone", () => {
     await openGoals()
     await day.fill("12000")
     await userEvent.tab()
-    await expect.element(day).toHaveValue("12.000")
+    await expect.element(day).toHaveValue("12000")
     expect(day.element().scrollWidth).toBeLessThanOrEqual(day.element().clientWidth)
     const { right } = save.element().getBoundingClientRect()
     for (const card of document.querySelectorAll("section")) {

@@ -1,8 +1,14 @@
 import { describe, expect, test } from "vitest"
-import { cdp, page, userEvent } from "vitest/browser"
+import { page, userEvent } from "vitest/browser"
 import type { Food } from "../../core/domain/food"
 import { renderWithPorts } from "../renderWithPorts"
-import { createSlow, expectEasyToTouch, expectEnoughContrast } from "../testing"
+import {
+  afterPaint,
+  createSlow,
+  expectEasyToTouch,
+  expectEnoughContrast,
+  preferReducedMotion,
+} from "../testing"
 import { FoodSearch } from "./FoodSearch"
 
 function createFood(name: string, food: Partial<Food> = {}): Food {
@@ -42,8 +48,11 @@ const tryAgain = page.getByRole("button", { name: "Tentar de novo" })
 const getLine = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) })
 const getResult = (name: string) => results.filter({ hasText: name })
 
+/** `PotBuilder.test.tsx` checks what the buttons do. */
+const POT = { has: () => false, add: () => {}, show: () => {} }
+
 const openSearch = (load: () => Promise<Food[]>) =>
-  renderWithPorts(<FoodSearch />, { foodCatalog: { sources: [], load } })
+  renderWithPorts(<FoodSearch pot={POT} />, { foodCatalog: { sources: [], load } })
 
 async function searchIn(foods: Food[], text: string) {
   await openSearch(async () => foods)
@@ -82,10 +91,20 @@ describe("the results", () => {
     await expect.element(getLine(WHITE.name)).toMatchTextContent("a cada 100 g")
     await expect
       .element(getLine(BROWN.name))
-      .toHaveAccessibleName(/ 1\.124 kcal proteína 2,6 g carbo 25,8 g fibra 2,7 g$/)
+      .toHaveAccessibleName(/ 1124 kcal proteína 2,6 g carbo 25,8 g fibra 2,7 g$/)
     await expect.element(getLine(JAPANESE.name)).toHaveAccessibleName(/fibra sem dado$/)
     expectEasyToTouch(RICES.map(({ name }) => getLine(name)))
     await expectEnoughContrast()
+  })
+
+  test("the arrows of the closed lines are in the same place", async () => {
+    const short = createFood("Arroz")
+    await searchIn([WHITE, short, BROWN, JAPANESE], "arroz")
+    await expect.element(getLine(JAPANESE.name)).toBeInTheDocument()
+    const arrows = document.querySelectorAll("[aria-expanded=false] svg")
+    expect(arrows).toHaveLength(3)
+    const places = [...arrows].map((arrow) => arrow.getBoundingClientRect().left)
+    expect(new Set(places).size).toBe(1)
   })
 
   test("a tap opens a line and closes the other, and a tap on the open one closes it", async () => {
@@ -93,7 +112,7 @@ describe("the results", () => {
     await getLine(BROWN.name).click()
     await expectOpen(BROWN, [WHITE, JAPANESE])
     await expectValues(BROWN.name, {
-      kcal: "1.124",
+      kcal: "1124",
       prot: "2,6",
       carbo: "25,8",
       gord: "1",
@@ -107,15 +126,14 @@ describe("the results", () => {
 
   test("Enter and Space open a line and keep the focus on it", async () => {
     await searchIn(RICES, "arroz")
-    // Past the button that clears the field and the first line.
-    await userEvent.tab()
-    await userEvent.tab()
-    await userEvent.tab()
+    // Past the button that clears the field, and the two of the first line.
+    for (let times = 0; times < 4; times++) await userEvent.tab()
     await expect.element(getLine(BROWN.name)).toHaveFocus()
     await userEvent.keyboard("{Enter}")
     await expectOpen(BROWN, [WHITE, JAPANESE])
     await expect.element(getLine(BROWN.name)).toHaveFocus()
 
+    await userEvent.tab()
     await userEvent.tab()
     await userEvent.keyboard(" ")
     await expectOpen(JAPANESE, [WHITE, BROWN])
@@ -194,20 +212,14 @@ describe("the results", () => {
   })
 
   test("nothing moves for people who prefer less motion", async () => {
-    await emulateReducedMotion("reduce")
-    // Motion hears about it in the next frame.
+    await preferReducedMotion()
+    await searchIn(createRices(20), "arroz")
+    await expect.element(getLine("Arroz número 20")).toBeInTheDocument()
+    scrollToLine(9)
     await afterPaint()
-    try {
-      await searchIn(createRices(20), "arroz")
-      await expect.element(getLine("Arroz número 20")).toBeInTheDocument()
-      scrollToLine(9)
-      await afterPaint()
-      const { heights, shift } = await watchTap(getButton(9), 10)
-      expect(new Set(heights).size).toBe(1)
-      expect(shift).toBeLessThanOrEqual(1)
-    } finally {
-      await emulateReducedMotion("")
-    }
+    const { heights, shift } = await watchTap(getButton(9), 10)
+    expect(new Set(heights).size).toBe(1)
+    expect(shift).toBeLessThanOrEqual(1)
   })
 
   test("typing again opens the first of the new results", async () => {
@@ -307,19 +319,8 @@ test("a failed download says so before anything is typed, and can be tried again
   await expect.element(field).toHaveValue("integral")
 })
 
-/** Resolves when the frame is on the screen. Before that, the page has not been scrolled yet. */
-const afterPaint = () =>
-  new Promise<void>((resolve) => {
-    requestAnimationFrame(() => {
-      const { port1, port2 } = new MessageChannel()
-      port1.addEventListener("message", () => resolve(), { once: true })
-      port1.start()
-      port2.postMessage(null)
-    })
-  })
-
 const getButton = (number: number) => {
-  const button = document.querySelectorAll<HTMLElement>("li button")[number - 1]
+  const button = document.querySelectorAll<HTMLElement>("li [aria-expanded]")[number - 1]
   if (!button) throw new Error(`There is no line ${number}`)
   return button
 }
@@ -345,8 +346,3 @@ function expectGradual(heights: number[]) {
   expect(new Set(heights).size).toBeGreaterThan(4)
   expect(heights).toEqual(heights.toSorted((a, b) => a - b))
 }
-
-const emulateReducedMotion = (value: "reduce" | "") =>
-  cdp().send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value }],
-  })

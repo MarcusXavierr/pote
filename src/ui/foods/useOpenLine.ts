@@ -8,7 +8,8 @@ import { getEnterTransition, getExitTransition } from "../animation"
  * tapped one stays under the finger. A new tap redirects what is moving.
  *
  * Inside a line, `[data-text]` and `[data-swatch]` go from their old place to the new one. Text never
- * stretches: it takes its final size and line breaks at once.
+ * stretches: it takes its final size and line breaks at once. With `data-text="end"`, the place of a part is
+ * that of its right edge.
  */
 export function useOpenLine(first: string | undefined) {
   const [openId, setOpenId] = useState(first)
@@ -92,7 +93,8 @@ function measure(line: HTMLElement) {
     height,
     parts: parts.map((part) => {
       const box = part.getBoundingClientRect()
-      const seen = { x: box.left - left, y: box.top - top, width: box.width }
+      const edge = part.dataset.text === "end" ? box.right : box.left
+      const seen = { x: edge - left, y: box.top - top, width: box.width }
       const { a: scale, e: movedX, f: movedY } = new DOMMatrix(getComputedStyle(part).transform)
       const home = { x: seen.x - movedX, y: seen.y - movedY, width: seen.width / scale }
       return { part, seen, home }

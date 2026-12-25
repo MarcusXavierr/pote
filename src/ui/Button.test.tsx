@@ -18,7 +18,13 @@ const EVERY_BUTTON = (
     <Button variant="tonal" icon="plus">
       Usar divisão sugerida
     </Button>
-    <Button variant="raised">Ajustar pra 2.100</Button>
+    <Button variant="raised">Ajustar pra 2100</Button>
+    <Button variant="solid" icon="plus">
+      Pôr no pote
+    </Button>
+    <Button variant="secondary" icon="undo" aria-disabled>
+      Desfazer
+    </Button>
     <Button variant="primary" disabled>
       Salvando
     </Button>
@@ -29,7 +35,7 @@ const EVERY_BUTTON = (
 test("every button is big enough to touch", async () => {
   await render(EVERY_BUTTON)
   const buttons = page.getByRole("button").all()
-  expect(buttons).toHaveLength(7)
+  expect(buttons).toHaveLength(9)
   expectEasyToTouch(buttons)
 })
 

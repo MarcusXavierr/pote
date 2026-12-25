@@ -10,17 +10,20 @@ import {
 import { m } from "../paraglide/messages.js"
 import { Icon } from "./Icon"
 
-const NEUTRAL_TOAST_MS = 8000
+const TOAST_MS = 8000
 
 export type Toast = {
-  /** A neutral toast closes by itself. An error stays until it is closed or replaced. */
+  /** Only the look, and how urgently a screen reader says it. */
   tone: "error" | "neutral"
   message: string
 }
 
 const ToastContext = createContext<((toast: Toast) => void) | null>(null)
 
-/** Shows one toast at a time: a new one replaces the current one. */
+/**
+ * Shows one toast at a time: a new one replaces the current one. Each closes by itself, and waits while the
+ * pointer or the focus is on it.
+ */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [current, setCurrent] = useState<{ id: number; toast: Toast } | null>(null)
   const lastId = useRef(0)
@@ -63,13 +66,13 @@ function ToastCard({ id, toast, onClose }: ToastCardProps) {
   const { tone, message } = toast
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
-  const closesByItself = tone === "neutral" && !hovered && !focused
+  const isWaiting = hovered || focused
 
   useEffect(() => {
-    if (!closesByItself) return
-    const timer = setTimeout(() => onClose(id), NEUTRAL_TOAST_MS)
+    if (isWaiting) return
+    const timer = setTimeout(() => onClose(id), TOAST_MS)
     return () => clearTimeout(timer)
-  }, [closesByItself, id, onClose])
+  }, [isWaiting, id, onClose])
 
   return (
     <div

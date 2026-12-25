@@ -46,7 +46,7 @@ export type DayPlan = {
 
 const KCAL_PER_GRAM = { protein: 4, carbs: 4, fat: 9 }
 
-// Whole percentages keep the math exact: 2,100 × 30% / 4 is 157.5, which rounds up.
+// Whole percentages keep the math exact: 2100 × 30% / 4 is 157.5, which rounds up.
 const PRESET_PERCENT: Record<MacroPreset, MacroGrams> = {
   balanced: { protein: 30, carbs: 45, fat: 25 },
   moreProtein: { protein: 40, carbs: 35, fat: 25 },

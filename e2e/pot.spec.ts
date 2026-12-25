@@ -1,0 +1,106 @@
+import { expect, type Page, test } from "@playwright/test"
+import { collectBrowserErrors, getMenuLink, openMenu, SCREENS } from "./screens"
+
+const TEXTS = {
+  "pt-BR": {
+    kcal: "Calorias do pote",
+    empty: "Seu pote tá vazio. Busca um alimento pra começar.",
+    chicken: "Peito de frango sem pele, grelhado",
+    rice: "Arroz branco, cozido",
+    gramsOf: "Gramas de",
+    locked: "Fixo:",
+  },
+  en: {
+    kcal: "Calories in the pot",
+    empty: "Your pot is empty. Search for a food to start.",
+    chicken: "Chicken breast without skin, grilled",
+    rice: "White rice, cooked",
+    gramsOf: "Grams of",
+    locked: "Locked:",
+  },
+}
+
+type Locale = keyof typeof TEXTS
+
+const getKcal = (page: Page, locale: Locale) =>
+  page.getByRole("textbox", { name: TEXTS[locale].kcal, exact: true })
+
+const getGrams = (page: Page, locale: Locale, food: "chicken" | "rice") =>
+  page.getByRole("textbox", { name: `${TEXTS[locale].gramsOf} ${TEXTS[locale][food]}` })
+
+async function add(page: Page, name: string) {
+  await page.getByRole("searchbox").fill(name)
+  await page.getByRole("button", { name: `Pôr no pote: ${name}`, exact: true }).click()
+}
+
+/** 1200 kcal with 300 g of rice, and the chicken locked. */
+async function expectPot(page: Page, locale: Locale) {
+  const { locked, chicken, rice } = TEXTS[locale]
+  await expect(getKcal(page, locale)).toHaveValue("1200")
+  await expect(getGrams(page, locale, "rice")).toHaveValue("300")
+  await expect(getGrams(page, locale, "chicken")).toHaveValue("513")
+  const getLock = (name: string) => page.getByRole("button", { name: `${locked} ${name}` })
+  await expect(getLock(chicken)).toHaveAttribute("aria-pressed", "true")
+  await expect(getLock(rice)).toHaveAttribute("aria-pressed", "false")
+}
+
+test("the pot survives a visit to the goals, a reload and the other language", async ({ page }) => {
+  const errors = collectBrowserErrors(page)
+  const { chicken, rice } = TEXTS["pt-BR"]
+  await page.goto(SCREENS["pt-BR"].builder.path)
+  await getKcal(page, "pt-BR").fill("1200")
+  await add(page, chicken)
+  await add(page, rice)
+  await getGrams(page, "pt-BR", "rice").fill("300")
+  await getGrams(page, "pt-BR", "rice").press("Enter")
+  await page.getByRole("button", { name: `Fixo: ${chicken}` }).click()
+  await expectPot(page, "pt-BR")
+
+  await openMenu(page)
+  await getMenuLink(page, "pt-BR", "goals").click()
+  await expect(page).toHaveURL(SCREENS["pt-BR"].goals.path)
+  await openMenu(page)
+  await getMenuLink(page, "pt-BR", "builder").click()
+  await expect(page.getByRole("heading", { level: 1, name: "Seu pote de hoje" })).toBeVisible()
+  await expectPot(page, "pt-BR")
+
+  // The history is still there too. Undoing the lock and locking again ends in the same pot.
+  const lock = page.getByRole("button", { name: `Fixo: ${chicken}` })
+  await page.getByRole("button", { name: "Desfazer" }).click()
+  await expect(lock).toHaveAttribute("aria-pressed", "false")
+  await lock.click()
+
+  await page.reload()
+  await expectPot(page, "pt-BR")
+
+  await openMenu(page)
+  await page.getByRole("link", { name: "English", exact: true }).click()
+  await expect(page).toHaveURL(SCREENS.en.builder.path)
+  await expectPot(page, "en")
+  expect(errors).toEqual([])
+})
+
+test("a food that enters the pot ends up visible", async ({ page }) => {
+  await page.goto("/")
+  await add(page, TEXTS["pt-BR"].rice)
+  const row = page.locator("[data-food]")
+  // It fades in, which needs the page's `AnimationProvider`.
+  await expect(row.locator("..")).toHaveCSS("opacity", "1")
+})
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false })
+
+  for (const locale of ["pt-BR", "en"] as const) {
+    const { path, heading } = SCREENS[locale].builder
+    test(`${path} shows its title and the empty pot`, async ({ page }) => {
+      await page.goto(path)
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading)
+      await expect(page.getByText(TEXTS[locale].empty)).toBeVisible()
+      await expect(page.getByText("650", { exact: true })).toBeVisible()
+      await expect(page.getByRole("definition")).toHaveText(["0 g", "0 g", "0 g", "0 g"], {
+        useInnerText: true,
+      })
+    })
+  }
+})

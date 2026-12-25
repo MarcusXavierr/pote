@@ -3,15 +3,22 @@ import { Icon, type IconName } from "./Icon"
 
 const VARIANTS = {
   primary: "bg-brand-strong text-surface shadow-primary hover:bg-brand-deep",
+  // The green of the primary, for an action that many foods repeat.
+  solid: "bg-brand-strong text-surface hover:bg-brand-deep",
   secondary: "bg-surface-sunken text-ink hover:bg-line",
   // For a button on a surface that has the color of the other two.
   raised: "bg-surface text-ink shadow-sm hover:bg-line",
   tonal: "bg-surface-sunken text-brand-strong hover:bg-brand-tint",
+  tint: "bg-brand-tint text-brand-strong hover:bg-brand-ring",
+  // For what a line repeats and should not call attention.
+  quiet: "text-ink-muted hover:bg-surface-sunken",
 }
 
 const SIZES = {
   normal: "min-h-11 gap-1.5 px-[18px] text-label",
   large: "min-h-13 gap-2 px-[26px] text-body font-extrabold",
+  // A circle with only the icon. Where the text shows too, `className` gives it the padding of `normal`.
+  icon: "min-h-11 min-w-11 gap-1.5 text-label",
 }
 
 type ButtonProps = ComponentProps<"button"> & {
@@ -34,7 +41,7 @@ export function Button({
     <button
       type="button"
       {...rest}
-      className={`disabled:bg-surface-sunken disabled:text-ink-muted inline-flex items-center justify-center rounded-full whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:shadow-none ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+      className={`disabled:bg-surface-sunken disabled:text-ink-muted inline-flex items-center justify-center rounded-full whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:shadow-none aria-disabled:bg-surface-sunken aria-disabled:text-ink-muted aria-disabled:cursor-not-allowed ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
     >
       {icon && <Icon name={icon} />}
       {children}

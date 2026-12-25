@@ -2,25 +2,14 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { DEFAULT_GOALS, type Goals } from "../core/domain/goals.ts"
 import { createGoalsStore } from "./goalsStore.ts"
+import { createStorage } from "./testStorage.ts"
 
 const KEY = "pote:goals"
-
-/** What the adapter uses of the browser's storage. */
-function createStorage(stored?: string) {
-  const values = new Map<string, string>()
-  if (stored !== undefined) values.set(KEY, stored)
-  return {
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      values.set(key, value)
-    },
-  }
-}
 
 const inFormat = (goals: object) => JSON.stringify({ version: 1, data: goals })
 
 test("nothing saved reads as null", async () => {
-  const storage = createStorage()
+  const storage = createStorage(KEY)
   assert.equal(await createGoalsStore(() => storage).read(), null)
 })
 
@@ -30,7 +19,7 @@ for (const split of [
   { kind: "typed", lunch: 700, dinner: 0 },
 ] as const) {
   test(`goals with the split ${JSON.stringify(split)} come back as they were saved`, async () => {
-    const storage = createStorage()
+    const storage = createStorage(KEY)
     const goals: Goals = { ...DEFAULT_GOALS, dailyKcal: 2000, split }
     await createGoalsStore(() => storage).save(goals)
     assert.deepEqual(await createGoalsStore(() => storage).read(), goals)
@@ -45,7 +34,7 @@ for (const choice of [
   { fiber: { kind: "typed", grams: 0 } },
 ] as const) {
   test(`goals with ${JSON.stringify(choice)} come back as they were saved`, async () => {
-    const storage = createStorage()
+    const storage = createStorage(KEY)
     const goals: Goals = { ...DEFAULT_GOALS, ...choice }
     await createGoalsStore(() => storage).save(goals)
     assert.deepEqual(await createGoalsStore(() => storage).read(), goals)
@@ -53,7 +42,7 @@ for (const choice of [
 }
 
 test("the stored text has the version and the goals", async () => {
-  const storage = createStorage()
+  const storage = createStorage(KEY)
   await createGoalsStore(() => storage).save(DEFAULT_GOALS)
   assert.equal(
     storage.getItem(KEY),
@@ -77,14 +66,14 @@ for (const [problem, stored] of [
   ["negative fiber", inFormat({ ...DEFAULT_GOALS, fiber: { kind: "typed", grams: -1 } })],
 ] as const) {
   test(`${problem} is a read error and stays stored`, async () => {
-    const storage = createStorage(stored)
+    const storage = createStorage(KEY, stored)
     await assert.rejects(createGoalsStore(() => storage).read())
     assert.equal(storage.getItem(KEY), stored)
   })
 }
 
 test("saving replaces goals that could not be read", async () => {
-  const storage = createStorage("damaged")
+  const storage = createStorage(KEY, "damaged")
   const store = createGoalsStore(() => storage)
   await store.save(DEFAULT_GOALS)
   assert.deepEqual(await store.read(), DEFAULT_GOALS)

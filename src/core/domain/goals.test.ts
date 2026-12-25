@@ -28,7 +28,7 @@ const typed = (lunch: number, dinner: number): MealSplit => ({ kind: "typed", lu
 const roundAll = (grams: Record<string, number>) =>
   Object.fromEntries(Object.entries(grams).map(([name, value]) => [name, Math.round(value)]))
 
-test("2,100 kcal with the suggested split gives the numbers of the goals page", () => {
+test("2100 kcal with the suggested split gives the numbers of the goals page", () => {
   const { day, meals, suggestions, leftKcal, overKcal } = planDay(DEFAULT_GOALS)
 
   assert.deepEqual(day, { protein: 158, carbs: 236, fat: 58, fiber: 29 })
@@ -131,7 +131,7 @@ for (const [preset, grams] of [
   ["moreProtein", { protein: 210, carbs: 184, fat: 58 }],
   ["fewerCarbs", { protein: 184, carbs: 131, fat: 93 }],
 ] as const) {
-  test(`at 2,100 kcal the option ${preset} gives the grams of the table`, () => {
+  test(`at 2100 kcal the option ${preset} gives the grams of the table`, () => {
     const day = getDayGrams({ ...DEFAULT_GOALS, macros: { kind: "preset", preset } })
     assert.deepEqual(day, { ...grams, fiber: 29 })
   })
