@@ -18,6 +18,5 @@
     "include": ["src/core/**"],
     "minScore": 100,
     "minCoverage": 100
-  },
-  "ignoreDependencies": ["motion"]
+  }
 }

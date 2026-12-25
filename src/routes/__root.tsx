@@ -1,6 +1,7 @@
 import nunitoLatin from "@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2?url"
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router"
 import { getLocale } from "../paraglide/runtime.js"
+import { SiteFooter } from "../ui/SiteFooter"
 import { SiteHeader } from "../ui/SiteHeader"
 import appCss from "../ui/styles/app.css?url"
 import { ToastProvider } from "../ui/Toast"
@@ -46,6 +47,7 @@ function RootDocument() {
             <main>
               <Outlet />
             </main>
+            <SiteFooter />
           </div>
         </ToastProvider>
         {isUnknownUrl ? null : <Scripts />}

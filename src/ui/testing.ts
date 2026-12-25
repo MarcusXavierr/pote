@@ -22,3 +22,16 @@ export async function expectEnoughContrast() {
   // Without this, a screen where axe finds no text would pass.
   expect(passes).toHaveLength(1)
 }
+
+/** A read or a save that ends only when the test says so. */
+export function createSlow<T>() {
+  const listeners: ((value: T) => void)[] = []
+  return {
+    promise: new Promise<T>((resolve) => {
+      listeners.push(resolve)
+    }),
+    finish: (value: T) => {
+      for (const listener of listeners) listener(value)
+    },
+  }
+}

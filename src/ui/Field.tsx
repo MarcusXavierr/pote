@@ -1,4 +1,5 @@
-import { type ComponentProps, type ReactNode, useId } from "react"
+import { type ComponentProps, type ReactNode, useId, useImperativeHandle, useRef } from "react"
+import { m } from "../paraglide/messages.js"
 import { Icon } from "./Icon"
 
 // `input:read-only` and not `:read-only`, which also matches the unit's span.
@@ -175,21 +176,52 @@ type SearchFieldProps = {
   onChange: (value: string) => void
 } & Omit<ComponentProps<"input">, "value" | "onChange" | "type" | "placeholder" | "aria-label">
 
-export function SearchField({ label, value, onChange, className = "", ...rest }: SearchFieldProps) {
+export function SearchField({
+  label,
+  value,
+  onChange,
+  className = "",
+  ref,
+  ...rest
+}: SearchFieldProps) {
+  const input = useRef<HTMLInputElement>(null)
+  // The screen may need the input too.
+  useImperativeHandle<HTMLInputElement | null, HTMLInputElement | null>(ref, () => input.current)
+
+  function clear() {
+    onChange("")
+    // The button goes away with the text.
+    input.current?.focus()
+  }
+
   return (
     <div
-      className={`border-brand-ring bg-surface focus-within:border-brand focus-within:ring-brand-ring flex min-h-13 items-center gap-2 rounded-full border-2 px-[18px] transition-colors focus-within:ring-4 ${className}`}
+      className={`border-brand-ring bg-surface focus-within:border-brand focus-within:shadow-search group/search flex min-h-13 items-center gap-3.5 rounded-full border-2 px-[18px] transition-[border-color,box-shadow] ${className}`}
     >
-      <Icon name="search" className="text-brand-strong flex-none" />
+      <Icon
+        name="search"
+        className="text-brand-strong group-focus-within/search:text-brand flex-none transition-colors"
+      />
       <input
         {...rest}
+        ref={input}
         type="search"
         aria-label={label}
         placeholder={label}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="text-item text-ink placeholder:text-ink-muted min-w-0 flex-1 self-stretch bg-transparent outline-none focus-visible:outline-none"
+        className="text-item text-ink placeholder:text-ink-muted min-w-0 flex-1 self-stretch bg-transparent font-bold outline-none placeholder:font-semibold focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
       />
+      {value && (
+        <button
+          type="button"
+          aria-label={m.search_clear()}
+          onClick={clear}
+          className="text-ink-muted hover:text-ink -me-3 inline-flex size-11 flex-none items-center justify-center rounded-full transition-colors focus-visible:-outline-offset-2"
+        >
+          <Icon name="close" />
+        </button>
+      )}
     </div>
   )
 }

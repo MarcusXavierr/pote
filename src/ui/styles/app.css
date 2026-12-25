@@ -90,6 +90,8 @@
   --shadow-card: 0 1px 2px rgb(30 42 34 / 0.05), 0 20px 40px -24px rgb(30 42 34 / 0.25);
   --shadow-pot: 0 0 0 6px #cfe6d7, 0 18px 30px -16px rgb(31 107 67 / 0.45);
   --shadow-primary: 0 6px 16px -6px rgb(46 139 87 / 0.6);
+  /* The search field in focus, as the design system draws it. */
+  --shadow-search: 0 6px 14px -4px rgb(46 139 87 / 0.3);
   --shadow-focus: 0 0 0 2px #2e8b57;
   --shadow-toast: 0 12px 28px -8px rgb(30 42 34 / 0.45);
   --shadow-modal: 0 30px 60px -20px rgb(15 30 20 / 0.45);
