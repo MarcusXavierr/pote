@@ -1,6 +1,7 @@
 import { m } from "../paraglide/messages.js"
 import { baseLocale, type Locale, locales, localizeHref } from "../paraglide/runtime.js"
 import { PageIntro } from "./PageIntro"
+import { TextLink } from "./TextLink"
 
 // One 404.html answers every unknown URL, so it speaks all the languages at once.
 export function NotFound() {
@@ -27,12 +28,7 @@ function NotFoundText({ locale }: { locale: Locale }) {
   return (
     <>
       {m.not_found_body({}, { locale })}{" "}
-      <a
-        href={localizeHref("/", { locale })}
-        className="text-brand-strong hover:text-brand-deep underline"
-      >
-        {m.not_found_link({}, { locale })}
-      </a>
+      <TextLink href={localizeHref("/", { locale })}>{m.not_found_link({}, { locale })}</TextLink>
     </>
   )
 }

@@ -1,5 +1,7 @@
 type ChoiceProps<T extends string> = {
   legend: string
+  /** Leaves the legend to screen readers only, for when the screen already says what the options are. */
+  hideLegend?: boolean
   /** Groups the options, so it must be unique on the page. */
   name: string
   options: { value: T; label: string }[]
@@ -10,6 +12,7 @@ type ChoiceProps<T extends string> = {
 
 export function Choice<T extends string>({
   legend,
+  hideLegend = false,
   name,
   options,
   value,
@@ -17,7 +20,9 @@ export function Choice<T extends string>({
 }: ChoiceProps<T>) {
   return (
     <fieldset>
-      <legend className="text-micro text-ink-muted mb-2">{legend}</legend>
+      <legend className={hideLegend ? "sr-only" : "text-micro text-ink-muted mb-2"}>
+        {legend}
+      </legend>
       <div className="flex flex-wrap gap-2">
         {options.map((option) => (
           <label

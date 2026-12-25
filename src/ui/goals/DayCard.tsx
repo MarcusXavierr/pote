@@ -1,12 +1,12 @@
 import type { ReactNode } from "react"
-import { DEFAULT_GOALS, type DayPlan, type Meal } from "../../core/domain/goals"
+import { DEFAULT_GOALS, type Meal } from "../../core/domain/goals"
 import { m } from "../../paraglide/messages.js"
 import { Button } from "../Button"
 import { Field } from "../Field"
 import { formatWhole } from "../formatWhole"
 import { Notice } from "../Notice"
 import { Placeholder } from "../Placeholder"
-import type { FieldName, FormReading } from "./goalsForm"
+import type { BindField, FormReading } from "./goalsForm"
 
 const CARD = "bg-surface shadow-card rounded-xl p-5 sm:p-7"
 const ROWS = "divide-line mt-3 divide-y-2"
@@ -19,44 +19,36 @@ const PART_COLORS = {
 
 type Part = keyof typeof PART_COLORS
 
+type Calories = NonNullable<FormReading["calories"]>
+
 type DayCardProps = {
-  fields: FormReading["fields"]
-  /** Undefined while a field is invalid. */
-  plan: DayPlan | undefined
-  onType: (field: FieldName, text: string) => void
-  onLeave: (field: FieldName) => void
+  bind: BindField
+  calories: Calories | undefined
   onSuggestSplit: () => void
 }
 
-export function DayCard({ fields, plan, onType, onLeave, onSuggestSplit }: DayCardProps) {
-  const bind = (name: FieldName) => ({
-    // The page finds the first invalid field by this name.
-    name,
-    value: fields[name].text,
-    unit: m.unit_kcal(),
-    autoComplete: "off",
-    onChange: (text: string) => onType(name, text),
-    onBlur: () => onLeave(name),
-  })
+export function DayCard({ bind, calories, onSuggestSplit }: DayCardProps) {
   const bindMeal = (meal: Meal) => ({
     ...bind(meal),
+    unit: m.unit_kcal(),
     layout: "row" as const,
     placeholder: "–",
-    help: m.goals_share({ percent: plan ? formatWhole(plan.meals[meal].share * 100) : "–" }),
-    error: fields[meal].showsError ? m.goals_meal_invalid() : undefined,
+    help: m.goals_share({
+      percent: calories ? formatWhole(calories.meals[meal].share * 100) : "–",
+    }),
   })
 
   return (
     <section className={CARD}>
       <Field
         {...bind("day")}
+        unit={m.unit_kcal()}
         look="hero"
         label={m.goals_day_label()}
         help={m.goals_day_hint({ kcal: formatWhole(DEFAULT_GOALS.dailyKcal) })}
-        error={fields.day.showsError ? m.goals_day_invalid() : undefined}
       />
       <SplitTitle />
-      <DayBar plan={plan} />
+      <DayBar calories={calories} />
       <div className={ROWS}>
         <Row part="lunch">
           <Field {...bindMeal("lunch")} label={<PartName part="lunch" />} />
@@ -70,13 +62,13 @@ export function DayCard({ fields, plan, onType, onLeave, onSuggestSplit }: DayCa
             layout="row"
             label={<PartName part="rest" />}
             help={m.goals_rest_hint()}
-            value={plan ? formatWhole(plan.leftKcal) : "–"}
+            value={calories ? formatWhole(calories.leftKcal) : "–"}
             onChange={() => {}}
             unit={m.unit_kcal()}
           />
         </Row>
       </div>
-      {plan && plan.overKcal > 0 && <OverNotice plan={plan} />}
+      {calories && calories.overKcal > 0 && <OverNotice calories={calories} />}
       <Button variant="tonal" icon="restore" className="mt-4" onClick={onSuggestSplit}>
         {m.goals_use_suggestion()}
       </Button>
@@ -96,7 +88,7 @@ export function LoadingDayCard() {
       {/* As tall as the hint, which has a number too. */}
       <div className="text-micro mt-1.5 min-h-lh max-[22.5rem]:min-h-[2lh]" />
       <SplitTitle />
-      <DayBar plan={undefined} />
+      <DayBar calories={undefined} />
       <div className={ROWS}>
         {(["lunch", "dinner", "rest"] as const).map((part) => (
           <Row key={part} part={part}>
@@ -152,13 +144,13 @@ function Row({ part, children }: { part: Part; children: ReactNode }) {
   )
 }
 
-/** Hidden from screen readers, because the rows below say the same. Without a plan it is empty. */
-function DayBar({ plan }: { plan: DayPlan | undefined }) {
-  const parts = plan
+/** Hidden from screen readers, because the rows below say the same. Without calories it is empty. */
+function DayBar({ calories }: { calories: Calories | undefined }) {
+  const parts = calories
     ? [
-        { part: "rest" as const, name: m.goals_rest(), kcal: plan.leftKcal },
-        { part: "lunch" as const, name: m.goals_lunch(), kcal: plan.meals.lunch.kcal },
-        { part: "dinner" as const, name: m.goals_dinner(), kcal: plan.meals.dinner.kcal },
+        { part: "rest" as const, name: m.goals_rest(), kcal: calories.leftKcal },
+        { part: "lunch" as const, name: m.goals_lunch(), kcal: calories.meals.lunch.kcal },
+        { part: "dinner" as const, name: m.goals_dinner(), kcal: calories.meals.dinner.kcal },
       ].filter(({ kcal }) => kcal > 0)
     : []
 
@@ -175,17 +167,17 @@ function DayBar({ plan }: { plan: DayPlan | undefined }) {
           </span>
         </div>
       ))}
-      {!plan && (
+      {!calories && (
         <div className={`flex-1 rounded-full sm:rounded-sm sm:border-0 ${PART_COLORS.rest}`} />
       )}
     </div>
   )
 }
 
-function OverNotice({ plan }: { plan: DayPlan }) {
-  const lunch = plan.meals.lunch.kcal
-  const dinner = plan.meals.dinner.kcal
-  const numbers = { total: formatWhole(lunch + dinner), over: formatWhole(plan.overKcal) }
+function OverNotice({ calories }: { calories: Calories }) {
+  const lunch = calories.meals.lunch.kcal
+  const dinner = calories.meals.dinner.kcal
+  const numbers = { total: formatWhole(lunch + dinner), over: formatWhole(calories.overKcal) }
   if (dinner === 0) return <Notice className="mt-2">{m.goals_over_lunch(numbers)}</Notice>
   if (lunch === 0) return <Notice className="mt-2">{m.goals_over_dinner(numbers)}</Notice>
   return <Notice className="mt-2">{m.goals_over_both(numbers)}</Notice>

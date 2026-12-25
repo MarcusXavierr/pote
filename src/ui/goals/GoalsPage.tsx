@@ -1,11 +1,14 @@
 import { type SubmitEvent, useEffect, useState } from "react"
-import { DEFAULT_GOALS, type Goals, planDay } from "../../core/domain/goals"
+import { DEFAULT_GOALS, type Goals } from "../../core/domain/goals"
 import { m } from "../../paraglide/messages.js"
 import { Button } from "../Button"
 import { Notice } from "../Notice"
 import { useToast } from "../Toast"
 import { DayCard, LoadingDayCard } from "./DayCard"
 import {
+  adjustMacros,
+  type BindField,
+  choosePreset,
   type FormState,
   leaveEveryField,
   leaveField,
@@ -14,6 +17,7 @@ import {
   suggestSplit,
   typeInField,
 } from "./goalsForm"
+import { LoadingMacrosCard, MacrosCard } from "./MacrosCard"
 import { LoadingSuggestionCard, SuggestionCard } from "./SuggestionCard"
 import { useGoals, useSaveGoals } from "./useGoals"
 
@@ -27,10 +31,13 @@ export function GoalsPage() {
 
   if (isPending && !unreadable) {
     return (
-      <div className={COLUMNS}>
-        <LoadingDayCard />
-        <LoadingSuggestionCard />
-      </div>
+      <>
+        <div className={COLUMNS}>
+          <LoadingDayCard />
+          <LoadingSuggestionCard />
+        </div>
+        <LoadingMacrosCard />
+      </>
     )
   }
   return (
@@ -48,8 +55,7 @@ function GoalsForm({ saved }: { saved: Goals }) {
   const saveGoals = useSaveGoals()
   const showToast = useToast()
   const form = draft ?? startForm(saved)
-  const { fields, firstInvalid, goals } = readForm(form)
-  const plan = goals && planDay(goals)
+  const { fields, firstInvalid, goals, calories, suggestions, macros } = readForm(form)
   // What was typed while it was saving is not saved yet.
   const confirmsSave = justSaved && !draft
 
@@ -62,6 +68,21 @@ function GoalsForm({ saved }: { saved: Goals }) {
   function edit(change: (form: FormState) => FormState) {
     setDraft(change(form))
     setJustSaved(false)
+  }
+
+  const bind: BindField = (name) => {
+    const { text, showsError } = fields[name]
+    const error = name === "day" ? m.goals_day_invalid() : m.goals_amount_invalid()
+    return {
+      // `submit` finds the first invalid field by this name.
+      name,
+      value: text,
+      error: showsError ? error : undefined,
+      autoComplete: "off",
+      onChange: (typed) => edit((current) => typeInField(current, name, typed)),
+      // Leaving a field that nobody changed is not an edit.
+      onBlur: () => setDraft((current) => current && leaveField(current, name)),
+    }
   }
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -86,16 +107,16 @@ function GoalsForm({ saved }: { saved: Goals }) {
   return (
     <form noValidate onSubmit={submit}>
       <div className={COLUMNS}>
-        <DayCard
-          fields={fields}
-          plan={plan}
-          onType={(field, text) => edit((current) => typeInField(current, field, text))}
-          // Leaving a field that nobody changed is not an edit.
-          onLeave={(field) => setDraft((current) => current && leaveField(current, field))}
-          onSuggestSplit={() => edit(suggestSplit)}
-        />
-        <SuggestionCard fields={fields} plan={plan} />
+        <DayCard bind={bind} calories={calories} onSuggestSplit={() => edit(suggestSplit)} />
+        <SuggestionCard suggestions={suggestions} />
       </div>
+      <MacrosCard
+        bind={bind}
+        macros={macros}
+        preset={form.macros.kind === "preset" ? form.macros.preset : undefined}
+        onChoosePreset={(preset) => edit((current) => choosePreset(current, preset))}
+        onAdjust={() => edit(adjustMacros)}
+      />
       <div className="mt-7 flex flex-col gap-3 sm:flex-row-reverse">
         <Button type="submit" variant="primary" size="large">
           {confirmsSave ? m.goals_saved() : m.goals_save()}

@@ -9,6 +9,7 @@ import { expectEasyToTouch, expectEnoughContrast } from "./testing"
 const HELP = "Um nome que você reconheça na hora de pesar."
 const ERROR = "Dá um nome pra marmita."
 const SHARE = "31% do dia"
+const KCAL = "640 kcal · 30%"
 const MEAL_ERROR = "Digite zero ou um número maior."
 
 type EditableFieldProps = Omit<ComponentProps<typeof Field>, "value" | "onChange"> & {
@@ -54,6 +55,8 @@ const EVERY_FIELD = (
     <EditableField label="Janta" initial="650" unit="kcal" layout="row" help={SHARE} />
     <EditableField label="Lanche" initial="-1" unit="kcal" layout="row" error={MEAL_ERROR} />
     <EditableField label="Ceia" unit="kcal" layout="row" placeholder="–" />
+    <EditableField label="Proteína" initial="160" unit="g" layout="block" help={KCAL} />
+    <EditableField label="Gordura" initial="-1" unit="g" layout="block" error={MEAL_ERROR} />
     <EditableSearch />
   </>
 )
@@ -102,6 +105,59 @@ test("a field in a row keeps its height when the error replaces the note", async
   expect(container.getBoundingClientRect().height).toBe(height)
 })
 
+test("a block is a row on a phone and a column on a computer, with the same height on error", async () => {
+  const { rerender, container } = await render(
+    <EditableField label="Proteína" initial="160" unit="g" layout="block" help={KCAL} />
+  )
+  const protein = page.getByLabelText("Proteína")
+  const label = page.getByText("Proteína").element().getBoundingClientRect()
+  const input = protein.element().getBoundingClientRect()
+  const { height, width } = container.getBoundingClientRect()
+  if (window.innerWidth < 1024) {
+    expect(label.right).toBeLessThan(input.left)
+  } else {
+    expect(label.bottom).toBeLessThan(input.top)
+    const box = protein.element().parentElement?.getBoundingClientRect()
+    expect(box?.width).toBe(width)
+    // The number fills the box, so a tap anywhere in it focuses the field.
+    expect(input.width).toBeGreaterThan(width * 0.9)
+  }
+
+  await rerender(
+    <EditableField label="Proteína" initial="160" unit="g" layout="block" error={MEAL_ERROR} />
+  )
+  await expect.element(protein).toHaveAccessibleDescription(`g ${MEAL_ERROR}`)
+  expect(container.getBoundingClientRect().height).toBe(height)
+})
+
+test("on a small phone, a long number and a long help do not make the error change the height", async () => {
+  const { innerWidth, innerHeight } = window
+  onTestFinished(() => page.viewport(innerWidth, innerHeight))
+  await page.viewport(248, 640)
+  const cases = [
+    { layout: "row", unit: "kcal", initial: "-100000", help: SHARE },
+    { layout: "block", unit: "g", initial: "-100000", help: KCAL },
+    {
+      layout: "rowWithLongHelp",
+      unit: "g",
+      initial: "-100000",
+      help: "Does not count toward the calories of the day.",
+    },
+  ] as const
+  for (const props of cases) {
+    const { rerender, container, unmount } = await render(
+      <EditableField label="Fibras" {...props} />
+    )
+    const height = container.getBoundingClientRect().height
+    await rerender(<EditableField label="Fibras" {...props} error={MEAL_ERROR} />)
+    await expect
+      .element(page.getByLabelText("Fibras"))
+      .toHaveAccessibleDescription(`${props.unit} ${MEAL_ERROR}`)
+    expect(container.getBoundingClientRect().height).toBe(height)
+    await unmount()
+  }
+})
+
 test("only the label that is visible names the field", async () => {
   await render(
     <EditableField
@@ -135,14 +191,16 @@ test("a long number stays inside the screen", async () => {
       <EditableField label="Meta diária" unit="kcal" look="hero" />
       <EditableField label="Almoço" unit="kcal" />
       <EditableField label="Janta" unit="kcal" layout="row" help={SHARE} />
+      <EditableField label="Proteína" unit="kcal" layout="block" help={KCAL} />
     </>
   )
   await page.getByLabelText("Meta diária").fill("1234567890123")
   await page.getByLabelText("Almoço").fill("123456789012345678901234567890")
   await page.getByLabelText("Janta").fill("123456789012345678901234567890")
+  await page.getByLabelText("Proteína").fill("123456789012345678901234567890")
 
-  const units = page.getByText("kcal").all()
-  expect(units).toHaveLength(3)
+  const units = page.getByText("kcal", { exact: true }).all()
+  expect(units).toHaveLength(4)
   for (const unit of units) {
     expect(unit.element().getBoundingClientRect().right).toBeLessThanOrEqual(320)
   }
@@ -167,7 +225,7 @@ test("the search field takes what is typed", async () => {
 test("every field is big enough to touch", async () => {
   await render(EVERY_FIELD)
   const inputs = [...page.getByRole("textbox").all(), ...page.getByRole("searchbox").all()]
-  expect(inputs).toHaveLength(9)
+  expect(inputs).toHaveLength(11)
   expectEasyToTouch(inputs)
 
   const frame = page.getByLabelText("Nome da marmita").element().parentElement

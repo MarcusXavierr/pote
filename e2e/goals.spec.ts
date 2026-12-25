@@ -62,3 +62,68 @@ test("damaged goals show a notice and stay stored until the next save", async ({
   })
   expect(errors).toEqual([])
 })
+
+const MACRO_TEXTS = {
+  "pt-BR": {
+    protein: "Proteína",
+    carbs: "Carboidrato",
+    fat: "Gordura",
+    fiber: "Fibras pelo menos",
+    source: "Ver a fonte (abre em outra aba)",
+    url: "https://www.scielo.br/j/abem/a/PZdwfM5xZKG8BmB9YH59crf/?lang=pt",
+  },
+  en: {
+    protein: "Protein",
+    carbs: "Carbs",
+    fat: "Fat",
+    fiber: "Fiber at least",
+    source: "See the source (opens in a new tab)",
+    url: "https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/reference-values-macronutrients.html",
+  },
+}
+
+test("saved macros and fiber are still there after a reload and in the other language", async ({
+  page,
+  context,
+}) => {
+  const errors = collectBrowserErrors(page)
+  // The sources of the fiber are other people's sites, and the test never opens them.
+  await context.route(/scielo\.br|canada\.ca/, (route) =>
+    route.fulfill({ contentType: "text/html", body: "<h1>14 g</h1>" })
+  )
+  const getMacro = (
+    locale: keyof typeof MACRO_TEXTS,
+    name: "protein" | "carbs" | "fat" | "fiber"
+  ) => page.getByRole("textbox", { name: MACRO_TEXTS[locale][name], exact: true })
+
+  async function expectMacrosAndSource(locale: keyof typeof MACRO_TEXTS) {
+    await expect(getMacro(locale, "protein")).toHaveValue("160")
+    await expect(getMacro(locale, "carbs")).toHaveValue("240")
+    await expect(getMacro(locale, "fat")).toHaveValue("60")
+    await expect(getMacro(locale, "fiber")).toHaveValue("35")
+
+    const { source, url } = MACRO_TEXTS[locale]
+    const newTab = page.waitForEvent("popup")
+    await page.getByRole("link", { name: source, exact: true }).click()
+    const sourcePage = await newTab
+    await expect(sourcePage).toHaveURL(url)
+    await sourcePage.close()
+  }
+
+  await page.goto(SCREENS["pt-BR"].goals.path)
+  await getMacro("pt-BR", "protein").fill("160")
+  await getMacro("pt-BR", "carbs").fill("240")
+  await getMacro("pt-BR", "fat").fill("60")
+  await getMacro("pt-BR", "fiber").fill("35")
+  await page.getByRole("button", { name: "Salvar metas" }).click()
+  await expect(page.getByRole("button", { name: "Metas salvas" })).toBeVisible()
+
+  await page.reload()
+  await expectMacrosAndSource("pt-BR")
+
+  await openMenu(page)
+  await page.getByRole("link", { name: "English", exact: true }).click()
+  await expect(page).toHaveURL(SCREENS.en.goals.path)
+  await expectMacrosAndSource("en")
+  expect(errors).toEqual([])
+})

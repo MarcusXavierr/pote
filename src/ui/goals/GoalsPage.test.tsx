@@ -7,7 +7,7 @@ import { expectEasyToTouch, expectEnoughContrast } from "../testing"
 import { GoalsPage } from "./GoalsPage"
 
 const DAY_ERROR = "Digite um número maior que zero."
-const MEAL_ERROR = "Digite zero ou um número maior."
+const AMOUNT_ERROR = "Digite zero ou um número maior."
 const UNREADABLE = "Não deu pra ler suas metas salvas."
 const NOTHING_TO_SUGGEST = "Coloque as calorias do almoço ou da janta pra ver a sugestão."
 
@@ -17,14 +17,32 @@ const SAVED: Goals = {
   split: { kind: "typed", lunch: 700, dinner: 500 },
 }
 
+const TYPED_MACROS = { kind: "typed", protein: 160, carbs: 240, fat: 60 } as const
+const OVER_BY_40 = "Seus macros somam 2.140 kcal, 40 a mais que a meta."
+const RECOMMENDATION = /^Recomendado: 14 g de fibra a cada 1\.000 kcal\./
+const SOURCE = "https://www.scielo.br/j/abem/a/PZdwfM5xZKG8BmB9YH59crf/?lang=pt"
+const PRESETS = ["Equilibrado", "Mais proteína", "Menos carbo"]
+
 // The names of the meals are shorter on a phone.
 const day = page.getByRole("textbox", { name: "Meta diária" })
 const lunch = page.getByRole("textbox", { name: /almoço/i })
 const dinner = page.getByRole("textbox", { name: /janta/i })
 const rest = page.getByRole("textbox", { name: /café/i })
+// Exact, because the suggestions have the same names in lower case.
+const protein = page.getByRole("textbox", { name: "Proteína", exact: true })
+const carbs = page.getByRole("textbox", { name: "Carboidrato", exact: true })
+const fat = page.getByRole("textbox", { name: "Gordura", exact: true })
+const fiber = page.getByRole("textbox", { name: "Fibras pelo menos", exact: true })
+const macrosTitle = page.getByRole("heading", { name: "Macros do dia" })
+const gapNotice = page.getByText(/^Seus macros somam/)
+const adjust = page.getByRole("button", { name: /^Ajustar pra/ })
+const source = page.getByRole("link", { name: "Ver a fonte (abre em outra aba)", exact: true })
 const save = page.getByRole("button", { name: "Salvar metas" })
 const cancel = page.getByRole("button", { name: "Cancelar" })
 const suggestSplit = page.getByRole("button", { name: "Usar divisão sugerida" })
+const getPreset = (name: string) => page.getByRole("radio", { name, exact: true })
+/** The label is what the person touches: the radio itself is hidden. */
+const choosePreset = (name: string) => page.getByText(name, { exact: true }).click()
 const getSuggestion = (name: string) => page.getByRole("article", { name, exact: true })
 
 function createStore(saved: Goals | null = null): GoalsStore {
@@ -63,6 +81,22 @@ async function expectFields(values: { day?: string; lunch: string; dinner: strin
   await expect.element(rest).toHaveValue(values.rest)
 }
 
+async function expectMacros(values: { protein: string; carbs: string; fat: string }) {
+  await expect.element(protein).toHaveValue(values.protein)
+  await expect.element(carbs).toHaveValue(values.carbs)
+  await expect.element(fat).toHaveValue(values.fat)
+}
+
+async function typeMacros(values: { protein: string; carbs: string; fat: string }) {
+  await protein.fill(values.protein)
+  await carbs.fill(values.carbs)
+  await fat.fill(values.fat)
+}
+
+async function expectNoPreset() {
+  for (const name of PRESETS) await expect.element(getPreset(name)).not.toBeChecked()
+}
+
 /** What the browser sends when the person comes back to the tab. The goals are read again. */
 const returnToTab = () => window.dispatchEvent(new Event("visibilitychange"))
 
@@ -72,6 +106,9 @@ async function useNarrowPhone() {
   // The page gets the width it has at 320px: the tests put 8px more on each side than the site does.
   await page.viewport(336, 640)
 }
+
+/** From the top of the page and not of the window: moving the focus to another field can scroll. */
+const getSaveTop = () => save.element().getBoundingClientRect().top + window.scrollY
 
 const getCardHeights = () =>
   [...document.querySelectorAll("section")].map((card) => card.getBoundingClientRect().height)
@@ -98,6 +135,15 @@ describe("the split", () => {
 
     await suggestSplit.click()
     await expectFields({ lunch: "620", dinner: "0", rest: "1.380" })
+  })
+
+  test("passing through a meal at 0 does not stop the other from following the day", async () => {
+    await openGoals(createStore({ ...DEFAULT_GOALS, split: { kind: "suggested", meals: "lunch" } }))
+    await day.fill("2000")
+    await dinner.click()
+    await userEvent.tab()
+    await day.fill("1600")
+    await expectFields({ lunch: "500", dinner: "0", rest: "1.100" })
   })
 
   test("an empty dinner becomes 0 when the person leaves it", async () => {
@@ -199,6 +245,210 @@ describe("the suggestions", () => {
   })
 })
 
+describe("the macros", () => {
+  for (const [name, preset, grams] of [
+    ["Equilibrado", "balanced", { protein: "158", carbs: "236", fat: "58" }],
+    ["Mais proteína", "moreProtein", { protein: "210", carbs: "184", fat: "58" }],
+    ["Menos carbo", "fewerCarbs", { protein: "184", carbs: "131", fat: "93" }],
+  ] as const) {
+    test(`"${name}" fills its grams and is saved as an option`, async () => {
+      const store = await openGoals(createStore({ ...DEFAULT_GOALS, macros: TYPED_MACROS }))
+      await choosePreset(name)
+      await expect.element(getPreset(name)).toBeChecked()
+      await expectMacros(grams)
+      await expect.element(gapNotice).not.toBeInTheDocument()
+
+      await save.click()
+      await expect.element(page.getByRole("button", { name: "Metas salvas" })).toBeVisible()
+      expect(await store.read()).toEqual({ ...DEFAULT_GOALS, macros: { kind: "preset", preset } })
+    })
+  }
+
+  test("each macro says its calories and its share of the three", async () => {
+    await openGoals(createStore({ ...DEFAULT_GOALS, macros: TYPED_MACROS }))
+    await expect.element(protein).toHaveAccessibleDescription(/640 kcal.*30%$/)
+    await expect.element(carbs).toHaveAccessibleDescription(/960 kcal.*45%$/)
+    await expect.element(fat).toHaveAccessibleDescription(/540 kcal.*25%$/)
+  })
+
+  test("typed macros over the goal show a notice, and its button fits them to the goal", async () => {
+    await openGoals()
+    await expect.element(getPreset("Equilibrado")).toBeChecked()
+    await typeMacros({ protein: "160", carbs: "240", fat: "60" })
+    await expectNoPreset()
+    await expect.element(page.getByText(OVER_BY_40)).toBeVisible()
+
+    await page.getByRole("button", { name: "Ajustar pra 2.100" }).click()
+    await expectMacros({ protein: "157", carbs: "236", fat: "59" })
+    await expect.element(gapNotice).not.toBeInTheDocument()
+    await expectNoPreset()
+    await expect.element(macrosTitle).toHaveFocus()
+  })
+
+  test("the suggestions follow the macros, and an empty one empties only its own grams", async () => {
+    await openGoals()
+    await dinner.fill("0")
+    await typeMacros({ protein: "160", carbs: "240", fat: "60" })
+    const card = getSuggestion("Almoço")
+    for (const text of ["≈ 50 g", "≈ 74 g", "≈ 19 g"]) {
+      await expect.element(card.getByText(text, { exact: true })).toBeVisible()
+    }
+
+    await protein.fill("")
+    await userEvent.tab()
+    await expect.element(page.getByText(AMOUNT_ERROR)).toBeVisible()
+    await expect.element(protein).toHaveAccessibleDescription(/Digite zero/)
+    expect(card.getByText("–", { exact: true }).all()).toHaveLength(1)
+    for (const text of ["≈ 74 g", "≈ 19 g", "≈ 9 g"]) {
+      await expect.element(card.getByText(text, { exact: true })).toBeVisible()
+    }
+    await expect.element(card).toMatchTextContent("650 kcal")
+    await expectFields({ day: "2.100", lunch: "650", dinner: "0", rest: "1.450" })
+    await expect.element(lunch).toHaveAccessibleDescription("kcal 31% do dia")
+    // The bar of the day.
+    await expect.element(page.getByText("Almoço · 650")).toBeInTheDocument()
+    await expect.element(gapNotice).not.toBeInTheDocument()
+    await expect.element(carbs).toHaveAccessibleDescription(/960 kcal.*–%$/)
+  })
+
+  test("an invalid dinner leaves the suggestion for lunch alone", async () => {
+    await openGoals()
+    await dinner.fill("-1")
+    await expect.element(getSuggestion("Almoço")).toMatchTextContent("≈ 49 g")
+    await expect.element(getSuggestion("Janta")).not.toMatchTextContent("≈")
+  })
+
+  test("an option follows the day, and typed grams stay and show how far they are", async () => {
+    await openGoals()
+    await day.fill("2000")
+    await expectMacros({ protein: "150", carbs: "225", fat: "56" })
+    await expect.element(gapNotice).not.toBeInTheDocument()
+
+    await protein.fill("151")
+    await day.fill("2200")
+    await expectMacros({ protein: "151", carbs: "225", fat: "56" })
+    await expect
+      .element(page.getByText("Seus macros somam 2.008 kcal, 192 a menos que a meta."))
+      .toBeVisible()
+  })
+
+  test("three macros at 0 show the notice with nothing to adjust, and can be saved", async () => {
+    const store = await openGoals()
+    await typeMacros({ protein: "0", carbs: "0", fat: "0" })
+    await expect
+      .element(page.getByText("Seus macros somam 0 kcal, 2.100 a menos que a meta."))
+      .toBeVisible()
+    await expect.element(adjust).not.toBeInTheDocument()
+    await expect.element(fat).toHaveAccessibleDescription(/0 kcal.*0%$/)
+
+    await save.click()
+    await expect.element(page.getByRole("button", { name: "Metas salvas" })).toBeVisible()
+    expect(await store.read()).toMatchObject({
+      macros: { kind: "typed", protein: 0, carbs: 0, fat: 0 },
+    })
+  })
+
+  test("an option replaces typed grams, and cancel brings the saved ones back", async () => {
+    await openGoals(createStore({ ...DEFAULT_GOALS, macros: TYPED_MACROS }))
+    await expectNoPreset()
+    await choosePreset("Mais proteína")
+    await expectMacros({ protein: "210", carbs: "184", fat: "58" })
+    await cancel.click()
+    await expectMacros({ protein: "160", carbs: "240", fat: "60" })
+    await expectNoPreset()
+  })
+
+  test("an option chosen over an empty macro clears its error, and waits for an empty day", async () => {
+    await openGoals()
+    await protein.fill("")
+    await userEvent.tab()
+    await expect.element(page.getByText(AMOUNT_ERROR)).toBeVisible()
+    await choosePreset("Menos carbo")
+    await expect.element(page.getByText(AMOUNT_ERROR)).not.toBeInTheDocument()
+    await expectMacros({ protein: "184", carbs: "131", fat: "93" })
+
+    await day.fill("")
+    await choosePreset("Mais proteína")
+    await expectMacros({ protein: "", carbs: "", fat: "" })
+    await day.fill("2100")
+    await expectMacros({ protein: "210", carbs: "184", fat: "58" })
+  })
+
+  test("typing in protein while the day is empty keeps the carbs and the fat", async () => {
+    await openGoals()
+    await day.fill("")
+    await expectMacros({ protein: "", carbs: "", fat: "" })
+    await expect.element(protein).toHaveAttribute("placeholder", "–")
+
+    await protein.fill("300")
+    await expectMacros({ protein: "300", carbs: "236", fat: "58" })
+    await expect.element(gapNotice).not.toBeInTheDocument()
+    await expect.element(protein).toHaveAccessibleDescription(/1\.200 kcal.*45%$/)
+    await day.fill("2100")
+    await expect.element(gapNotice).toBeVisible()
+  })
+
+  test("grams become whole when the person leaves the field", async () => {
+    await openGoals()
+    await protein.fill("160,4")
+    await userEvent.tab()
+    await expect.element(protein).toHaveValue("160")
+  })
+})
+
+describe("the fiber", () => {
+  test("follows the day until it is typed, and again after it is cleared", async () => {
+    await openGoals()
+    const recommendation = page.getByText(RECOMMENDATION)
+    await expect.element(fiber).toHaveValue("29")
+    await expect.element(recommendation).toBeVisible()
+    await day.fill("2000")
+    await expect.element(fiber).toHaveValue("28")
+
+    await fiber.fill("35")
+    await day.fill("2100")
+    await expect.element(fiber).toHaveValue("35")
+    await expect.element(recommendation).toBeVisible()
+
+    await fiber.fill("")
+    await expect.element(fiber).toHaveValue("")
+    await userEvent.tab()
+    await expect.element(fiber).toHaveValue("29")
+    await day.fill("2000")
+    await expect.element(fiber).toHaveValue("28")
+    await expect.element(recommendation).toBeVisible()
+  })
+
+  test("typed fiber reaches the suggestions, and 0 is a real 0", async () => {
+    await openGoals()
+    await dinner.fill("0")
+    await fiber.fill("42")
+    await expect.element(getSuggestion("Almoço")).toMatchTextContent("≈ 13 g")
+    await fiber.fill("0")
+    await userEvent.tab()
+    await expect.element(fiber).toHaveValue("0")
+    await expect.element(getSuggestion("Almoço")).toMatchTextContent("≈ 0 g")
+  })
+
+  test("cleared fiber is saved as the recommendation, without leaving the field", async () => {
+    const store = await openGoals(
+      createStore({ ...DEFAULT_GOALS, fiber: { kind: "typed", grams: 35 } })
+    )
+    await expect.element(fiber).toHaveValue("35")
+    await fiber.fill("")
+    await userEvent.keyboard("{Enter}")
+    await expect.element(page.getByRole("button", { name: "Metas salvas" })).toBeVisible()
+    expect(await store.read()).toEqual(DEFAULT_GOALS)
+    await expect.element(fiber).toHaveValue("29")
+  })
+
+  test("the source opens in a new tab", async () => {
+    await openGoals()
+    await expect.element(source).toHaveAttribute("target", "_blank")
+    await expect.element(source).toHaveAttribute("href", SOURCE)
+  })
+})
+
 describe("saving", () => {
   test("an empty daily goal is not saved", async () => {
     const store = await openGoals()
@@ -229,11 +479,28 @@ describe("saving", () => {
     const store = await openGoals()
     await lunch.fill("-0,2")
     await userEvent.keyboard("{Enter}")
-    await expect.element(page.getByText(MEAL_ERROR)).toBeVisible()
+    await expect.element(page.getByText(AMOUNT_ERROR)).toBeVisible()
     await expect.element(lunch).toHaveFocus()
     await expect.element(rest).toHaveValue("–")
     expect(await store.read()).toBeNull()
   })
+
+  for (const { name, field, text } of [
+    { name: "an empty macro", field: carbs, text: "" },
+    { name: "a negative macro", field: fat, text: "-1" },
+    { name: "negative fiber", field: fiber, text: "-1" },
+  ]) {
+    test(`${name} is not saved, shows its error and takes the focus`, async () => {
+      const store = await openGoals()
+      await field.fill(text)
+      await expect.element(page.getByText(AMOUNT_ERROR)).not.toBeInTheDocument()
+      await save.click()
+      await expect.element(page.getByText(AMOUNT_ERROR)).toBeVisible()
+      await expect.element(field).toHaveAttribute("aria-invalid", "true")
+      await expect.element(field).toHaveFocus()
+      expect(await store.read()).toBeNull()
+    })
+  }
 
   test("the saved goals stay on the screen, and the button says so for a moment", async () => {
     const store = await openGoals()
@@ -334,7 +601,7 @@ describe("reading", () => {
       })
       await expect.element(page.getByText("Meta diária")).toBeVisible()
       const heights = getCardHeights()
-      expect(heights).toHaveLength(2)
+      expect(heights).toHaveLength(3)
 
       reading.finish(DEFAULT_GOALS)
       await expect.element(day).toBeVisible()
@@ -393,6 +660,22 @@ describe("on the narrowest phone", () => {
     expect(save.element().getBoundingClientRect().top).toBe(top)
   })
 
+  for (const { name, field } of [
+    { name: "a meal", field: lunch },
+    { name: "a macro", field: protein },
+    { name: "the fiber", field: fiber },
+  ]) {
+    test(`the error of ${name} does not move the save button away from the click`, async () => {
+      await useNarrowPhone()
+      await openGoals()
+      await field.fill("-100000")
+      const top = getSaveTop()
+      await userEvent.tab()
+      await expect.element(page.getByText(AMOUNT_ERROR)).toBeVisible()
+      expect(getSaveTop()).toBe(top)
+    })
+  }
+
   test("a day of five digits stays inside the page", async () => {
     await useNarrowPhone()
     await openGoals()
@@ -409,8 +692,14 @@ describe("on the narrowest phone", () => {
 
 describe("accessibility", () => {
   test("everything is big enough to touch", async () => {
-    await openGoals()
-    expectEasyToTouch([...page.getByRole("textbox").all(), ...page.getByRole("button").all()])
+    await openGoals(createStore({ ...DEFAULT_GOALS, macros: TYPED_MACROS }))
+    await expect.element(adjust).toBeVisible()
+    expectEasyToTouch([
+      ...page.getByRole("textbox").all(),
+      ...page.getByRole("button").all(),
+      ...PRESETS.map((name) => page.getByText(name, { exact: true })),
+      source,
+    ])
   })
 
   test("the texts have enough contrast", async () => {
@@ -424,11 +713,17 @@ describe("accessibility", () => {
     await expect.element(page.getByText(/^Almoço e janta somam/)).toBeVisible()
     await expectEnoughContrast()
 
+    await typeMacros({ protein: "160", carbs: "240", fat: "60" })
+    await expect.element(gapNotice).toBeVisible()
+    await expectEnoughContrast()
+
     await day.fill("")
     await lunch.fill("-1")
+    await typeMacros({ protein: "", carbs: "-1", fat: "" })
+    await fiber.fill("-1")
     await save.click()
     await expect.element(page.getByText(DAY_ERROR)).toBeVisible()
-    await expect.element(page.getByText(MEAL_ERROR)).toBeVisible()
+    expect(page.getByText(AMOUNT_ERROR).all()).toHaveLength(5)
     await expectEnoughContrast()
   })
 })
