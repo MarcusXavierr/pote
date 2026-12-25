@@ -4,6 +4,8 @@ import { Icon, type IconName } from "./Icon"
 const VARIANTS = {
   primary: "bg-brand-strong text-surface shadow-primary hover:bg-brand-deep",
   secondary: "bg-surface-sunken text-ink hover:bg-line",
+  // For a button on a surface that has the color of the other two.
+  raised: "bg-surface text-ink shadow-sm hover:bg-line",
   tonal: "bg-surface-sunken text-brand-strong hover:bg-brand-tint",
 }
 

@@ -11,6 +11,8 @@ export function expectEasyToTouch(targets: Locator[]) {
 
 /** Checks every text on the screen. */
 export async function expectEnoughContrast() {
+  // In the middle of a transition the colors are not the ones people read.
+  await Promise.allSettled(document.getAnimations().map((animation) => animation.finished))
   const { violations, incomplete, passes } = await axe.run(document.body, {
     runOnly: ["color-contrast"],
   })

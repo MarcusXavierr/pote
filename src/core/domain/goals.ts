@@ -8,16 +8,21 @@ export type MealSplit =
 
 export type SuggestedSplit = Extract<MealSplit, { kind: "suggested" }>
 
+export type Macro = "protein" | "carbs" | "fat"
+export type MacroGrams = Record<Macro, number>
+export type MacroPreset = "balanced" | "moreProtein" | "fewerCarbs"
+
 export type Goals = {
   /** Above 0. */
   dailyKcal: number
   split: MealSplit
-  macros: { kind: "preset"; preset: "balanced" }
-  /** "suggested" follows the calories of the day. */
-  fiber: { kind: "suggested" }
+  /** A preset follows the calories of the day. Typed grams are whole and stay as they are. */
+  macros: { kind: "preset"; preset: MacroPreset } | ({ kind: "typed" } & MacroGrams)
+  /** "suggested" follows the calories of the day. Typed grams are whole. */
+  fiber: { kind: "suggested" } | { kind: "typed"; grams: number }
 }
 
-type Grams = { protein: number; carbs: number; fat: number; fiber: number }
+export type Grams = MacroGrams & { fiber: number }
 
 export type MealSuggestion = {
   meal: Meal
@@ -42,9 +47,15 @@ export type DayPlan = {
 const KCAL_PER_GRAM = { protein: 4, carbs: 4, fat: 9 }
 
 // Whole percentages keep the math exact: 2,100 × 30% / 4 is 157.5, which rounds up.
-const PRESET_PERCENT = { balanced: { protein: 30, carbs: 45, fat: 25 } }
+const PRESET_PERCENT: Record<MacroPreset, MacroGrams> = {
+  balanced: { protein: 30, carbs: 45, fat: 25 },
+  moreProtein: { protein: 40, carbs: 35, fat: 25 },
+  fewerCarbs: { protein: 35, carbs: 25, fat: 40 },
+}
 const MEAL_PERCENT = 31
 const FIBER_GRAMS_PER_1000_KCAL = 14
+// Rounding to whole grams can take the macros up to 8.5 kcal away from the day.
+const MACRO_TOLERANCE_KCAL = 10
 
 export const DEFAULT_GOALS: Goals = {
   dailyKcal: 2100,
@@ -60,8 +71,8 @@ export function followSuggestion(has: Record<Meal, boolean>): SuggestedSplit {
 }
 
 /** Everything the screens show about a day with these goals. */
-export function planDay({ dailyKcal, split, macros }: Goals): DayPlan {
-  const day = getDayGrams(dailyKcal, PRESET_PERCENT[macros.preset])
+export function planDay({ dailyKcal, split, macros, fiber }: Goals): DayPlan {
+  const day = getDayGrams({ dailyKcal, macros, fiber })
   const lunch = getMealKcal("lunch", dailyKcal, split)
   const dinner = getMealKcal("dinner", dailyKcal, split)
   const left = dailyKcal - lunch - dinner
@@ -89,15 +100,60 @@ function getMealKcal(meal: Meal, dailyKcal: number, split: MealSplit): number {
   return Math.round((dailyKcal * MEAL_PERCENT) / 1000) * 10
 }
 
-function getDayGrams(dailyKcal: number, percent: Omit<Grams, "fiber">): Grams {
-  const toGrams = (macro: keyof typeof percent) =>
-    Math.round((dailyKcal * percent[macro]) / (100 * KCAL_PER_GRAM[macro]))
+/** What to eat in the whole day, in whole grams. */
+export function getDayGrams({ dailyKcal, macros, fiber }: Omit<Goals, "split">): Grams {
+  const fiberGrams =
+    fiber.kind === "typed"
+      ? fiber.grams
+      : Math.round((dailyKcal * FIBER_GRAMS_PER_1000_KCAL) / 1000)
+  if (macros.kind === "typed") {
+    return { protein: macros.protein, carbs: macros.carbs, fat: macros.fat, fiber: fiberGrams }
+  }
 
+  const percent = PRESET_PERCENT[macros.preset]
+  const toGrams = (macro: Macro) =>
+    Math.round((dailyKcal * percent[macro]) / (100 * KCAL_PER_GRAM[macro]))
   return {
     protein: toGrams("protein"),
     carbs: toGrams("carbs"),
     fat: toGrams("fat"),
-    fiber: Math.round((dailyKcal * FIBER_GRAMS_PER_1000_KCAL) / 1000),
+    fiber: fiberGrams,
+  }
+}
+
+export const getMacroKcal = (macro: Macro, grams: number) => grams * KCAL_PER_GRAM[macro]
+
+const getTotalKcal = ({ protein, carbs, fat }: MacroGrams) =>
+  getMacroKcal("protein", protein) + getMacroKcal("carbs", carbs) + getMacroKcal("fat", fat)
+
+/** The part of each macro in the calories of the three, from 0 to 1. All 0 when they have none. */
+export function getMacroShares(grams: MacroGrams): Record<Macro, number> {
+  const totalKcal = getTotalKcal(grams)
+  const getShare = (macro: Macro) =>
+    totalKcal === 0 ? 0 : getMacroKcal(macro, grams[macro]) / totalKcal
+  return { protein: getShare("protein"), carbs: getShare("carbs"), fat: getShare("fat") }
+}
+
+export type MacroGap = {
+  totalKcal: number
+  /** Positive when the macros pass the day. */
+  diffKcal: number
+}
+
+/** Undefined when the macros add up to the day, or so close that rounding explains the difference. */
+export function findMacroGap(grams: MacroGrams, dailyKcal: number): MacroGap | undefined {
+  const totalKcal = getTotalKcal(grams)
+  const diffKcal = totalKcal - dailyKcal
+  return Math.abs(diffKcal) > MACRO_TOLERANCE_KCAL ? { totalKcal, diffKcal } : undefined
+}
+
+/** Scales the three by the same factor to add up to the day, in whole grams. One must be above 0. */
+export function fitMacros(grams: MacroGrams, dailyKcal: number): MacroGrams {
+  const factor = dailyKcal / getTotalKcal(grams)
+  return {
+    protein: Math.round(grams.protein * factor),
+    carbs: Math.round(grams.carbs * factor),
+    fat: Math.round(grams.fat * factor),
   }
 }
 

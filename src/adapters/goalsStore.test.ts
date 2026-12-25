@@ -37,6 +37,21 @@ for (const split of [
   })
 }
 
+for (const choice of [
+  { macros: { kind: "preset", preset: "moreProtein" } },
+  { macros: { kind: "preset", preset: "fewerCarbs" } },
+  { macros: { kind: "typed", protein: 160, carbs: 240, fat: 0 } },
+  { fiber: { kind: "typed", grams: 35 } },
+  { fiber: { kind: "typed", grams: 0 } },
+] as const) {
+  test(`goals with ${JSON.stringify(choice)} come back as they were saved`, async () => {
+    const storage = createStorage()
+    const goals: Goals = { ...DEFAULT_GOALS, ...choice }
+    await createGoalsStore(() => storage).save(goals)
+    assert.deepEqual(await createGoalsStore(() => storage).read(), goals)
+  })
+}
+
 test("the stored text has the version and the goals", async () => {
   const storage = createStorage()
   await createGoalsStore(() => storage).save(DEFAULT_GOALS)
@@ -55,6 +70,11 @@ for (const [problem, stored] of [
     "a negative meal",
     inFormat({ ...DEFAULT_GOALS, split: { kind: "typed", lunch: -1, dinner: 0 } }),
   ],
+  [
+    "a negative macro",
+    inFormat({ ...DEFAULT_GOALS, macros: { kind: "typed", protein: 160, carbs: -1, fat: 60 } }),
+  ],
+  ["negative fiber", inFormat({ ...DEFAULT_GOALS, fiber: { kind: "typed", grams: -1 } })],
 ] as const) {
   test(`${problem} is a read error and stays stored`, async () => {
     const storage = createStorage(stored)

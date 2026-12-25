@@ -36,15 +36,39 @@ const LOOKS = {
   },
 } as const
 
+// The label and the note on the left, the box on the right. The height fits a note of two lines.
+const ROW = "grid min-h-14 content-center gap-x-3"
+
+// If the page moved when an error appears, a click on a button below would be lost. So with an error the
+// left column is never narrower than half of it: on a phone it takes two lines, however long the number is.
+const COLUMNS =
+  "grid-cols-[minmax(0,1fr)_fit-content(60%)] has-aria-invalid:grid-cols-[minmax(6.75rem,1fr)_fit-content(60%)]"
+
 const LAYOUTS = {
-  stack: { root: "flex flex-col", label: "text-label mb-2", frame: "", note: "mt-1.5" },
-  // The label and the note on the left, the box on the right. The height fits a note of two lines, so
-  // a long error on a phone moves nothing below it.
+  stack: { root: "flex flex-col", label: "text-label mb-2", frame: "", input: "", note: "mt-1.5" },
   row: {
-    root: "grid min-h-14 grid-cols-[minmax(0,1fr)_fit-content(60%)] content-center gap-x-3",
+    root: `${ROW} ${COLUMNS}`,
     label: "text-label self-end",
     frame: "col-start-2 row-span-2 row-start-1 my-auto min-w-0 justify-self-end",
+    input: "",
     note: "self-start",
+  },
+  // A row for a help of several lines. They break in the same place with and without an error, and on the
+  // narrowest phones a number of more than two digits scrolls inside its box.
+  rowWithLongHelp: {
+    root: `${ROW} grid-cols-[minmax(6.75rem,1fr)_fit-content(60%)]`,
+    label: "text-label self-end",
+    frame: "col-start-2 row-span-2 row-start-1 my-auto min-w-0 justify-self-end",
+    input: "",
+    note: "self-start",
+  },
+  // A row, and from `lg` a column with a box as wide as the field.
+  block: {
+    root: `${ROW} ${COLUMNS} lg:flex lg:flex-col`,
+    label: "text-label self-end lg:mb-2 lg:self-start",
+    frame: "col-start-2 row-span-2 row-start-1 my-auto min-w-0 justify-self-end lg:my-0 lg:w-full",
+    input: "lg:flex-1",
+    note: "self-start lg:mt-2 lg:self-stretch",
   },
 }
 
@@ -53,14 +77,18 @@ type FieldProps = {
   label: ReactNode
   value: string
   onChange: (value: string) => void
-  help?: string
+  help?: ReactNode
   /** Shown when set. The screen decides when: after the person leaves the field or tries to save. */
   error?: string
   /** Makes it a number with this unit after it ("kcal"). Read what was typed with `parseNumber`. */
-  unit?: string
+  unit?: ReactNode
   /** "hero" is the one big number of a screen, and needs a `unit`. */
   look?: "box" | "hero"
-  /** "row" puts the box on the right of the label, for a list of fields. */
+  /**
+   * "row" puts the box on the right of the label, for a list of fields. "rowWithLongHelp" is for a help
+   * that wraps on a phone. "block" is a row only below `lg`, and from there puts the label, a
+   * full-width box and the note in a column.
+   */
   layout?: keyof typeof LAYOUTS
   className?: string
 } & Omit<
@@ -85,8 +113,7 @@ export function Field({
   const noteId = useId()
   const styles = LOOKS[unit ? look : "text"]
   const place = LAYOUTS[layout]
-  const note = error || help
-  const describedBy = [unit && unitId, note && noteId].filter(Boolean).join(" ")
+  const describedBy = [unit && unitId, (error || help) && noteId].filter(Boolean).join(" ")
 
   return (
     <div className={`group/field ${place.root} ${className}`}>
@@ -105,7 +132,7 @@ export function Field({
           onChange={(event) => onChange(event.target.value)}
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy || undefined}
-          className={`text-ink placeholder:text-ink-muted bg-transparent outline-none focus-visible:outline-none ${styles.input}`}
+          className={`text-ink placeholder:text-ink-muted bg-transparent outline-none focus-visible:outline-none ${styles.input} ${place.input}`}
         />
         {unit && (
           <span id={unitId} className={`text-ink-muted ${styles.unit}`}>
@@ -113,15 +140,31 @@ export function Field({
           </span>
         )}
       </div>
-      {note && (
-        <p
-          id={noteId}
-          className={`text-micro text-ink-muted group-has-aria-invalid/field:text-error-ink font-semibold ${place.note} ${styles.note}`}
-        >
-          {note}
-        </p>
-      )}
+      <Note id={noteId} help={help} error={error} className={`${place.note} ${styles.note}`} />
     </div>
+  )
+}
+
+type NoteProps = Pick<FieldProps, "help" | "error"> & {
+  id: string
+  className: string
+}
+
+/**
+ * The help or, in its place, the error. A text of help stays in the same cell, in a hidden
+ * pseudo-element, so an error with fewer lines does not make the note shorter.
+ */
+function Note({ id, help, error, className }: NoteProps) {
+  const note = error || help
+  if (!note) return null
+  return (
+    <p
+      data-help={typeof help === "string" ? help : undefined}
+      className={`text-micro text-ink-muted group-has-aria-invalid/field:text-error-ink grid font-semibold *:[grid-area:1/1] before:invisible before:content-[attr(data-help)] before:[grid-area:1/1] ${className}`}
+    >
+      {/* The id is not on the cell, whose hidden text could enter the description of the field. */}
+      <span id={id}>{note}</span>
+    </p>
   )
 }
 

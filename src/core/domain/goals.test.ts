@@ -1,6 +1,23 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { DEFAULT_GOALS, followSuggestion, type Goals, type MealSplit, planDay } from "./goals.ts"
+import {
+  DEFAULT_GOALS,
+  findMacroGap,
+  fitMacros,
+  followSuggestion,
+  getDayGrams,
+  getMacroKcal,
+  getMacroShares,
+  type Goals,
+  type MacroGrams,
+  type MacroPreset,
+  type MealSplit,
+  planDay,
+} from "./goals.ts"
+
+const PRESETS: MacroPreset[] = ["balanced", "moreProtein", "fewerCarbs"]
+const TYPED: MacroGrams = { protein: 160, carbs: 240, fat: 60 }
+const NOTHING: MacroGrams = { protein: 0, carbs: 0, fat: 0 }
 
 const plan = (dailyKcal: number, split: MealSplit) =>
   planDay({ ...DEFAULT_GOALS, dailyKcal, split })
@@ -107,3 +124,92 @@ for (const { lunch, dinner, meals } of [
     assert.deepEqual(followSuggestion({ lunch, dinner }), { kind: "suggested", meals })
   })
 }
+
+for (const [preset, grams] of [
+  ["balanced", { protein: 158, carbs: 236, fat: 58 }],
+  ["moreProtein", { protein: 210, carbs: 184, fat: 58 }],
+  ["fewerCarbs", { protein: 184, carbs: 131, fat: 93 }],
+] as const) {
+  test(`at 2,100 kcal the option ${preset} gives the grams of the table`, () => {
+    const day = getDayGrams({ ...DEFAULT_GOALS, macros: { kind: "preset", preset } })
+    assert.deepEqual(day, { ...grams, fiber: 29 })
+  })
+}
+
+test("typed macros and fiber ignore the calories of the day", () => {
+  const goals = {
+    macros: { kind: "typed", ...TYPED },
+    fiber: { kind: "typed", grams: 35 },
+  } as const
+  assert.deepEqual(getDayGrams({ dailyKcal: 2100, ...goals }), { ...TYPED, fiber: 35 })
+  assert.deepEqual(getDayGrams({ dailyKcal: 1000, ...goals }), { ...TYPED, fiber: 35 })
+})
+
+test("the suggestions follow typed macros and fiber", () => {
+  const [lunch] = planDay({
+    dailyKcal: 2100,
+    split: typed(650, 0),
+    macros: { kind: "typed", ...TYPED },
+    fiber: { kind: "typed", grams: 42 },
+  }).suggestions
+  assert.ok(lunch)
+  const { protein, carbs, fat, fiber } = lunch.grams
+  assert.deepEqual(
+    [protein, carbs, fat, fiber].map((grams) => grams.toFixed(1)),
+    ["49.5", "74.3", "18.6", "13.0"]
+  )
+})
+
+test("a gram of fat has more calories than one of protein or carbs", () => {
+  assert.equal(getMacroKcal("protein", 160), 640)
+  assert.equal(getMacroKcal("carbs", 240), 960)
+  assert.equal(getMacroKcal("fat", 60), 540)
+})
+
+test("the share of a macro is its part of the calories of the three", () => {
+  assert.deepEqual(getMacroShares(TYPED), {
+    protein: 640 / 2140,
+    carbs: 960 / 2140,
+    fat: 540 / 2140,
+  })
+})
+
+test("macros with no calories have shares of 0", () => {
+  assert.deepEqual(getMacroShares(NOTHING), { protein: 0, carbs: 0, fat: 0 })
+})
+
+test("the gap says what the macros add up to and how far that is from the day", () => {
+  assert.deepEqual(findMacroGap(TYPED, 2100), { totalKcal: 2140, diffKcal: 40 })
+  assert.deepEqual(findMacroGap(TYPED, 2200), { totalKcal: 2140, diffKcal: -60 })
+  assert.deepEqual(findMacroGap(NOTHING, 2100), { totalKcal: 0, diffKcal: -2100 })
+})
+
+test("a difference of up to 10 kcal is no gap, on both sides", () => {
+  assert.equal(findMacroGap(TYPED, 2130), undefined)
+  assert.equal(findMacroGap(TYPED, 2150), undefined)
+  assert.equal(findMacroGap(TYPED, 2129)?.diffKcal, 11)
+  assert.equal(findMacroGap(TYPED, 2151)?.diffKcal, -11)
+})
+
+test("fitting scales the three macros to the day and leaves no gap", () => {
+  const fitted = fitMacros(TYPED, 2100)
+  assert.deepEqual(fitted, { protein: 157, carbs: 236, fat: 59 })
+  assert.equal(findMacroGap(fitted, 2100), undefined)
+})
+
+test("a macro at 0 stays at 0 after fitting", () => {
+  assert.deepEqual(fitMacros({ protein: 100, carbs: 100, fat: 0 }, 1600), {
+    protein: 200,
+    carbs: 200,
+    fat: 0,
+  })
+})
+
+test("no option has a gap, whatever the goal", () => {
+  for (let dailyKcal = 1; dailyKcal <= 10_000; dailyKcal += 1) {
+    for (const preset of PRESETS) {
+      const day = getDayGrams({ ...DEFAULT_GOALS, dailyKcal, macros: { kind: "preset", preset } })
+      assert.equal(findMacroGap(day, dailyKcal), undefined, `${preset} at ${dailyKcal}`)
+    }
+  }
+})

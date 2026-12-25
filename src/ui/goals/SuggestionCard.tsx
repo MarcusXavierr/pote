@@ -1,5 +1,5 @@
 import { type ReactNode, useId } from "react"
-import type { DayPlan, Meal, MealSuggestion } from "../../core/domain/goals"
+import type { Meal } from "../../core/domain/goals"
 import { m } from "../../paraglide/messages.js"
 import { formatWhole } from "../formatWhole"
 import { Icon } from "../Icon"
@@ -8,23 +8,9 @@ import type { FormReading } from "./goalsForm"
 
 const MEALS = ["lunch", "dinner"] as const
 
-/** Without a valid form, only the calories of a typed meal are known. */
-type Suggestion = {
-  meal: Meal
-  kcal: number | undefined
-  grams?: MealSuggestion["grams"]
-}
+type Suggestions = FormReading["suggestions"]
 
-type SuggestionCardProps = {
-  fields: FormReading["fields"]
-  /** Undefined while a field is invalid. */
-  plan: DayPlan | undefined
-}
-
-export function SuggestionCard({ fields, plan }: SuggestionCardProps) {
-  const suggestions: Suggestion[] =
-    plan?.suggestions ??
-    MEALS.map((meal) => ({ meal, kcal: fields[meal].kcal })).filter(({ kcal }) => kcal !== 0)
+export function SuggestionCard({ suggestions }: { suggestions: Suggestions }) {
   const [first, second] = suggestions
 
   return (
@@ -79,13 +65,13 @@ type Values = Record<"kcal" | "protein" | "carbs" | "fat" | "fiber", ReactNode>
 const showGrams = (grams: number | undefined) =>
   grams === undefined ? "–" : m.about_grams({ grams: formatWhole(grams) })
 
-function showSuggestion({ kcal, grams }: Suggestion): Values {
+function showSuggestion({ kcal, grams }: Suggestions[number]): Values {
   return {
     kcal: kcal === undefined ? "–" : formatWhole(kcal),
-    protein: showGrams(grams?.protein),
-    carbs: showGrams(grams?.carbs),
-    fat: showGrams(grams?.fat),
-    fiber: showGrams(grams?.fiber),
+    protein: showGrams(grams.protein),
+    carbs: showGrams(grams.carbs),
+    fat: showGrams(grams.fat),
+    fiber: showGrams(grams.fiber),
   }
 }
 
