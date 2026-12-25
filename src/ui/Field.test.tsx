@@ -8,6 +8,8 @@ import { expectEasyToTouch, expectEnoughContrast } from "./testing"
 
 const HELP = "Um nome que você reconheça na hora de pesar."
 const ERROR = "Dá um nome pra marmita."
+const SHARE = "31% do dia"
+const MEAL_ERROR = "Digite zero ou um número maior."
 
 type EditableFieldProps = Omit<ComponentProps<typeof Field>, "value" | "onChange"> & {
   initial?: string
@@ -49,6 +51,9 @@ const EVERY_FIELD = (
     <EditableField label="Almoço" initial="650" unit="kcal" />
     <EditableField label="Café da manhã e lanches" initial="800" unit="kcal" readOnly />
     <EditableField label="Meta diária" initial="2.100" unit="kcal" look="hero" />
+    <EditableField label="Janta" initial="650" unit="kcal" layout="row" help={SHARE} />
+    <EditableField label="Lanche" initial="-1" unit="kcal" layout="row" error={MEAL_ERROR} />
+    <EditableField label="Ceia" unit="kcal" layout="row" placeholder="–" />
     <EditableSearch />
   </>
 )
@@ -72,6 +77,46 @@ test("a field shows its error instead of its help until it is fixed", async () =
   await expect.element(name).toHaveAccessibleDescription(HELP)
 })
 
+test("a field in a row keeps its height when the error replaces the note", async () => {
+  const { rerender, container } = await render(
+    <EditableField label="Almoço" initial="650" unit="kcal" layout="row" help={SHARE} />
+  )
+  const lunch = page.getByLabelText("Almoço")
+  await expect.element(lunch).toHaveAccessibleDescription(`kcal ${SHARE}`)
+  const label = page.getByText("Almoço").element().getBoundingClientRect()
+  expect(label.right).toBeLessThan(lunch.element().getBoundingClientRect().left)
+  const height = container.getBoundingClientRect().height
+
+  await rerender(
+    <EditableField
+      label="Almoço"
+      initial="650"
+      unit="kcal"
+      layout="row"
+      help={SHARE}
+      error={MEAL_ERROR}
+    />
+  )
+  await expect.element(lunch).toHaveAccessibleDescription(`kcal ${MEAL_ERROR}`)
+  await expect.element(page.getByText(SHARE)).not.toBeInTheDocument()
+  expect(container.getBoundingClientRect().height).toBe(height)
+})
+
+test("only the label that is visible names the field", async () => {
+  await render(
+    <EditableField
+      label={
+        <>
+          <span className="hidden">Marmita do almoço</span>
+          <span>Almoço</span>
+        </>
+      }
+      unit="kcal"
+    />
+  )
+  await expect.element(page.getByRole("textbox")).toHaveAccessibleName("Almoço")
+})
+
 test("a number field takes separators and says its unit", async () => {
   await render(<EditableField label="Meta diária" initial="2.100" unit="kcal" look="hero" />)
   const goal = page.getByLabelText("Meta diária")
@@ -89,13 +134,15 @@ test("a long number stays inside the screen", async () => {
     <>
       <EditableField label="Meta diária" unit="kcal" look="hero" />
       <EditableField label="Almoço" unit="kcal" />
+      <EditableField label="Janta" unit="kcal" layout="row" help={SHARE} />
     </>
   )
   await page.getByLabelText("Meta diária").fill("1234567890123")
   await page.getByLabelText("Almoço").fill("123456789012345678901234567890")
+  await page.getByLabelText("Janta").fill("123456789012345678901234567890")
 
   const units = page.getByText("kcal").all()
-  expect(units).toHaveLength(2)
+  expect(units).toHaveLength(3)
   for (const unit of units) {
     expect(unit.element().getBoundingClientRect().right).toBeLessThanOrEqual(320)
   }
@@ -120,7 +167,7 @@ test("the search field takes what is typed", async () => {
 test("every field is big enough to touch", async () => {
   await render(EVERY_FIELD)
   const inputs = [...page.getByRole("textbox").all(), ...page.getByRole("searchbox").all()]
-  expect(inputs).toHaveLength(6)
+  expect(inputs).toHaveLength(9)
   expectEasyToTouch(inputs)
 
   const frame = page.getByLabelText("Nome da marmita").element().parentElement
