@@ -14,7 +14,7 @@ import {
 } from "../pot/testBuilder"
 import { CHICKEN, OIL, RICE } from "../pot/testFoods"
 import type { Ports } from "../ports"
-import { createSlow, expectEnoughContrast, returnToTab } from "../testing"
+import { createSlow, expectEnoughContrast, holdClosing, press, returnToTab } from "../testing"
 import { createLunchbox, createLunchboxes, THREE_POT } from "./testLunchboxes"
 
 const title = page.getByRole("heading", { level: 1 }).first()
@@ -62,9 +62,9 @@ describe("a pot that came from a lunchbox", () => {
     await name.fill("Frango com menos arroz")
     await dialog.getByText("Almoço", { exact: true }).click()
     await update.click()
-    await expect.element(title).toHaveTextContent("Seu pote de hoje")
-    // The test has no page to go to, so the dialog is still open, and it is still the one of an update.
-    await expect.element(dialog).toBeVisible()
+    await expect.element(title).toHaveTextContent("Frango com menos arroz")
+    await expect.element(dialog).not.toBeInTheDocument()
+    await expect.element(getGrams(RICE)).toHaveValue("100")
     expect(store.saved).toHaveLength(2)
     expect(store.saved[0]).toBe(OTHER)
     const saved = store.saved[1]
@@ -81,12 +81,23 @@ describe("a pot that came from a lunchbox", () => {
 
   test("saves another one when it was deleted while the dialog was open", async () => {
     const store = createLunchboxes(FIRST)
-    await openLinked(store)
+    const potDraftStore = createStore(LINKED)
+    await openLinked(store, { potDraftStore })
     await updateButton.click()
     await expect.element(name).toHaveValue("Frango com arroz")
     await store.remove(FIRST)
-    await update.click()
-    await expect.element(title).toHaveTextContent("Seu pote de hoje")
+    const closing = holdClosing()
+    press(update)
+    const { dialog: held, finish } = await closing
+    // The pot already comes from the new one.
+    await expect.poll(async () => (await potDraftStore.read())?.lunchboxId).toBe(store.saved[0]?.id)
+    // What the person pressed stays until it is gone.
+    expect(held.querySelector("h2")?.textContent).toBe("Atualizar marmita")
+    expect(held.querySelector("[type=submit]")?.textContent).toBe("Atualizar marmita")
+    finish()
+    await expect.element(page.getByText("Marmita salva.")).toBeVisible()
+    await expect.element(title).toHaveTextContent("Frango com arroz")
+    await expect.element(dialog).not.toBeInTheDocument()
     expect(store.saved).toHaveLength(1)
     expect(store.saved[0]).toMatchObject({ name: "Frango com arroz", lastUsedAt: null })
     expect(store.saved[0]?.id).not.toBe("first")

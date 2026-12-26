@@ -17,9 +17,16 @@ import {
 import { PotBuilder } from "../pot/PotBuilder"
 import { BEANS, CHICKEN, FOODS, RICE } from "../pot/testFoods"
 import { renderWithPorts } from "../renderWithPorts"
-import { createSlow, expectEasyToTouch, expectEnoughContrast, returnToTab } from "../testing"
+import {
+  createSlow,
+  expectEasyToTouch,
+  expectEnoughContrast,
+  holdClosing,
+  press,
+  returnToTab,
+} from "../testing"
 import { LunchboxesPage } from "./LunchboxesPage"
-import { createLunchboxes, THREE_POT } from "./testLunchboxes"
+import { createLunchbox, createLunchboxes, THREE_POT } from "./testLunchboxes"
 
 const MISSING = "Dê um nome pra marmita."
 const NOT_SAVED = "Não deu pra salvar. Tente de novo."
@@ -33,9 +40,15 @@ const name = dialog.getByRole("textbox", { name: "Nome da marmita" })
 const save = dialog.getByRole("button", { name: "Salvar marmita", exact: true })
 const closeButton = dialog.getByRole("button", { name: "Fechar", exact: true }).first()
 const cards = page.getByRole("article")
+const title = page.getByRole("heading", { level: 1 }).first()
+const updateButton = page
+  .getByRole("region", { name: "Calorias do pote" })
+  .getByRole("button", { name: "Atualizar marmita", exact: true })
+/** The toast that says that it was saved. */
+const done = page.getByRole("status").filter({ hasText: /^Marmita (salva|atualizada)\./ })
 const getMeal = (meal: string) => dialog.getByRole("radio", { name: meal, exact: true })
 
-/** The builder with the three foods and, below it, the page that opens after saving. */
+/** The builder with the three foods and, below it, the page of the saved ones. */
 async function openSaveDialog(ports: Partial<Ports> = {}) {
   await renderWithPorts(
     <>
@@ -68,7 +81,6 @@ test("saves the name without the spaces, the meal and the exact pot", async () =
   await save.click()
 
   await expect.element(cards.getByRole("heading")).toHaveTextContent("Frango com arroz")
-  await expect.element(cards).toMatchTextContent("Nova")
   await expect.element(cards).toMatchTextContent("Almoço ou janta")
   expect(lunchboxStore.saved).toHaveLength(1)
   const [lunchbox] = lunchboxStore.saved
@@ -241,14 +253,131 @@ test("two fast tries save one", async () => {
   expect(store.saved).toHaveLength(1)
 })
 
-test("the dialog keeps showing the pot that it saved, and not the emptied one", async () => {
-  await openSaveDialog()
-  await name.fill("Frango")
-  await save.click()
-  await expect.element(cards).toBeVisible()
-  await expect.element(kcal).toHaveValue("650")
-  // The test has no page to go to, so the dialog is still open.
-  await expect.element(dialog.getByText("kcal · 471 g")).toBeVisible()
+describe("after saving", () => {
+  const LOCKED = {
+    ...THREE_POT,
+    foods: THREE_POT.foods.map((food) => ({ ...food, locked: food.id === CHICKEN.id })),
+  }
+
+  test("the same pot stays, now with its name, and the page says that it was saved", async () => {
+    await openSaveDialog({ potDraftStore: createStore(LOCKED) })
+    await name.fill("Frango")
+    await save.click()
+    await expect.element(done).toMatchTextContent("Marmita salva.")
+    await expect.element(dialog).not.toBeInTheDocument()
+    await expect.element(title).toHaveTextContent("Frango")
+    await expect.element(updateButton).toHaveFocus()
+    await expect.element(kcal).toHaveValue("560")
+    for (const [food, grams] of [
+      [BEANS, "136"],
+      [RICE, "243"],
+      [CHICKEN, "92"],
+    ] as const) {
+      await expect.element(getGrams(food)).toHaveValue(grams)
+    }
+    await expect.element(getLock(CHICKEN)).toHaveAttribute("aria-pressed", "true")
+    await expect.element(getLock(RICE)).toHaveAttribute("aria-pressed", "false")
+    await expect.element(undo).toHaveAttribute("aria-disabled", "true")
+    await expectEnoughContrast()
+  })
+
+  test("the toast waits for the dialog to be gone, and never shows inside it", async () => {
+    await openSaveDialog()
+    const seen: string[] = []
+    const observer = new MutationObserver(() => {
+      const isOpen = document.querySelector("dialog") !== null
+      if (document.body.textContent.includes("Marmita salva."))
+        seen.push(isOpen ? "early" : "after")
+    })
+    onTestFinished(() => observer.disconnect())
+    observer.observe(document.body, { childList: true, subtree: true })
+    await name.fill("Frango")
+    await save.click()
+    await expect.element(done).toBeVisible()
+    expect(seen).not.toHaveLength(0)
+    expect(seen).not.toContain("early")
+  })
+
+  test("the dialog keeps its title and its pot while it closes", async () => {
+    await openSaveDialog()
+    await name.fill("Frango")
+    const closing = holdClosing()
+    press(save)
+    const { dialog: held, finish } = await closing
+    await expect.element(title).toHaveTextContent("Frango")
+    expect(held.querySelector("h2")?.textContent).toBe("Salvar marmita")
+    expect(held.textContent).toContain("kcal · 471 g")
+    finish()
+    await expect.element(done).toBeVisible()
+  })
+
+  test("a change goes to the draft, and only updating goes to the lunchbox", async () => {
+    const lunchboxStore = createLunchboxes()
+    const potDraftStore = createStore(THREE_POT)
+    await openSaveDialog({ lunchboxStore, potDraftStore })
+    await name.fill("Frango")
+    await save.click()
+    await expect.element(done).toBeVisible()
+    await type(getGrams(RICE), "150")
+    const [lunchbox] = lunchboxStore.saved
+    expect(lunchbox?.pot).toEqual(THREE_POT)
+    expect(await potDraftStore.read()).toMatchObject({ lunchboxId: lunchbox?.id })
+
+    await updateButton.click()
+    const updating = page.getByRole("dialog", { name: "Atualizar marmita" })
+    await updating.getByRole("button", { name: "Atualizar marmita", exact: true }).click()
+    await expect.element(done).toMatchTextContent("Marmita atualizada.")
+    await expect.element(updating).not.toBeInTheDocument()
+    expect(lunchboxStore.saved).toHaveLength(1)
+    expect(lunchboxStore.saved[0]?.pot.foods.map(({ grams }) => Math.round(grams))).toContain(150)
+    // It goes back only to the pot that was saved.
+    await expect.element(undo).toHaveAttribute("aria-disabled", "true")
+  })
+
+  test("closing it while it saves still says that it was saved, once", async () => {
+    const store = createLunchboxes()
+    const disk = createSlow<undefined>()
+    await openSaveDialog({
+      lunchboxStore: {
+        ...store,
+        save: async (lunchbox) => {
+          await disk.promise
+          return store.save(lunchbox)
+        },
+      },
+    })
+    await name.fill("Frango")
+    await save.click()
+    await closeButton.click()
+    await expect.element(dialog).not.toBeInTheDocument()
+    await expect.element(done).not.toBeInTheDocument()
+    disk.finish(undefined)
+    await expect.element(done).toMatchTextContent("Marmita salva.")
+    await expect.element(title).toHaveTextContent("Frango")
+  })
+
+  test("a deletion can still be undone after its toast gave way to this one", async () => {
+    const other = createLunchbox({ id: "other", name: "Peixe" })
+    const lunchboxStore = createLunchboxes(other)
+    await openSaveDialog({ lunchboxStore })
+    await closeButton.click()
+    await expect.element(dialog).not.toBeInTheDocument()
+    await cards.getByRole("button", { name: "Mais opções" }).click()
+    await cards.getByRole("button", { name: "Excluir", exact: true }).click()
+    const deleted = page.getByRole("status").filter({ hasText: "excluída" })
+    await expect.element(deleted).toBeVisible()
+
+    await openButton.click()
+    await name.fill("Frango")
+    await save.click()
+    await expect.element(done).toMatchTextContent("Marmita salva.")
+    await expect.element(deleted).not.toBeInTheDocument()
+    await done.getByRole("button", { name: "Fechar" }).click()
+    await deleted.getByRole("button", { name: "Desfazer" }).click()
+    await expect
+      .poll(() => lunchboxStore.saved.map((lunchbox) => lunchbox.name).toSorted())
+      .toEqual(["Frango", "Peixe"])
+  })
 })
 
 for (const way of ["Esc", "the X"]) {

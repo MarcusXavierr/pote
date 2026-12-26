@@ -1,9 +1,9 @@
-import { StrictMode, useState } from "react"
+import { StrictMode, useRef, useState } from "react"
 import { describe, expect, onTestFinished, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
 import { render } from "vitest-browser-react"
 import { Button } from "./Button"
-import { Dialog } from "./Dialog"
+import { Dialog, type DialogHandle } from "./Dialog"
 import {
   afterPaint,
   expectEasyToTouch,
@@ -300,6 +300,75 @@ describe("the movement", () => {
     expect(getDialog().getAnimations({ subtree: true })).toEqual([])
     press(closeButton)
     await expect.element(dialog).not.toBeInTheDocument()
+  })
+})
+
+/** The button of the page is where the one of the dialog was. */
+function Saving({ onTap }: { onTap: () => void }) {
+  const [isOpen, setIsOpen] = useState(true)
+  const handle = useRef<DialogHandle>(null)
+  return (
+    <>
+      <button type="button" className="fixed inset-0" onClick={onTap}>
+        Mais
+      </button>
+      {isOpen && (
+        <Dialog
+          ref={handle}
+          title="Renomear marmita"
+          action={
+            <Button type="submit" variant="primary">
+              Salvar
+            </Button>
+          }
+          onSubmit={() => handle.current?.close()}
+          onClosed={() => setIsOpen(false)}
+        >
+          <input aria-label="Nome" />
+        </Dialog>
+      )}
+    </>
+  )
+}
+
+/** What a finger or a mouse sends to what is there, without the waiting of a real click. */
+function tap(x: number, y: number) {
+  const target = document.elementFromPoint(x, y)
+  if (!target) throw new Error("the point is outside the screen")
+  for (const type of ["mousedown", "click"]) {
+    target.dispatchEvent(
+      new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, detail: 1 })
+    )
+  }
+}
+
+describe("a double tap on its button", () => {
+  test("does not reach the page, which takes any other tap", async () => {
+    // Without the movement the dialog is gone at once.
+    await preferReducedMotion()
+    const onTap = vi.fn()
+    await render(
+      <ToastProvider>
+        <Saving onTap={onTap} />
+      </ToastProvider>
+    )
+    await expect.element(dialog).toBeVisible()
+    const { left, top, width, height } = save.element().getBoundingClientRect()
+    const [x, y] = [left + width / 2, top + height / 2]
+    tap(x, y)
+    expect(getDialog().open).toBe(false)
+    tap(x + 5, y - 5)
+    expect(onTap).not.toHaveBeenCalled()
+    tap(x, y - 100)
+    expect(onTap).toHaveBeenCalledTimes(1)
+    press(page.getByRole("button", { name: "Mais", exact: true }))
+    expect(onTap).toHaveBeenCalledTimes(2)
+    await expect
+      .poll(() => {
+        tap(x, y)
+        return onTap.mock.calls.length
+      })
+      .toBeGreaterThan(2)
   })
 })
 

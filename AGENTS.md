@@ -63,7 +63,9 @@ Create a port only for something that leaves the app, such as saved data or the 
 
 Pages are prerendered at build time. Never read `localStorage` or `window` while rendering; read user data with `useQuery`, whose query function runs only in the browser, and never prefetch it in a route loader. An id that exists only in the user's browser goes in the query string, never in the path.
 
-The pot being edited lives in `PotProvider`, above the pages, with its history. A screen reads it with `usePot` and changes it only with `edit`. A new action is a new `PotEdit` in `potEditor.ts`, and "Desfazer" covers it. The exceptions are `startOver`, which empties the pot, and `use`, which opens a saved lunchbox: both clear the history.
+The pot being edited lives in `PotProvider`, above the pages, with its history. A screen reads it with `usePot` and changes it only with `edit`. A new action is a new `PotEdit` in `potEditor.ts`, and "Desfazer" covers it. The exceptions are `startOver`, which empties the pot, and `use`, which opens a saved lunchbox and, after saving, ties the pot to its lunchbox: both clear the history.
+
+The builder writes the pot to `m`, in the query, a moment after each change, so the address can be shared. With `m` it shows the pot of the link, and without it the person's own. A link that nobody changed is `link` in `PotProvider`, over the person's own pot, and is never saved: the first change makes it their own. Only `potAddress.tsx` reads and writes the address, and always through the router. No text says that a pot came from a link.
 
 `layoutPot` in `src/core/domain` decides the place of each block in the drawing of the pot. `PotTray` is the large drawing, which animates and can be tapped, and `PotMiniature` is the small one, which works on a page without Motion.
 
@@ -81,6 +83,7 @@ Copy the goals: `GoalsStore` (port), `goalsStore.ts` (adapter), `useGoals.ts` (h
 - `lunchboxId` in the draft is the only link between the pot and its lunchbox, and every edit keeps it, except `startOver` and `use`.
 - Change a stored lunchbox with `change`, only the fields that change. Saving the one on the screen could bring back old data. For the same reason, `remove` gives the function that puts back the stored one.
 - The numbers people see of a saved pot come from `getShownTotals`.
+- Links to a pot live forever (ADR-0011). Only `potLink.ts` knows their format: never change what a valid link means, and never remove the id of a food. The text comes from anybody, so it is refused whole or opened whole, and never shown.
 - Raise the version only when old data would be read wrongly, not when a union gains a member.
 - The draft of the pot keeps ids and exact grams, never the calories or nutrients of a food: those come from the catalog.
 - Add the port to `Ports` in `src/ui/ports.tsx`, and create its adapter in `src/router.tsx`. Component tests pass an in-memory one to `renderWithPorts`.

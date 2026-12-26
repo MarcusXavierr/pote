@@ -1,8 +1,10 @@
-import { describe, expect, test } from "vitest"
+import { describe, expect, onTestFinished, test } from "vitest"
+import { page } from "vitest/browser"
 import type { Food } from "../../core/domain/food"
 import {
   afterPaint,
   expectSlide,
+  getLettersMiddle,
   holdMotion,
   nextFrame,
   preferReducedMotion,
@@ -15,6 +17,7 @@ import {
   createStore,
   getAdd,
   getRemove,
+  list as region,
   openBuilder,
   search,
   undo,
@@ -177,3 +180,31 @@ describe("the rows", () => {
     expect(getRow(CHICKEN).closest("ul")?.parentElement?.style.height).toBe("")
   })
 })
+
+for (const width of [320, 360, 390, 1440]) {
+  test(`"Desfazer" is in the middle of the title, and the line below has the whole width, at ${width}px`, async () => {
+    const { innerWidth, innerHeight } = window
+    onTestFinished(() => page.viewport(innerWidth, innerHeight))
+    // The page has 16px at each side of a phone, and here there are 24.
+    await page.viewport(width + 16, 800)
+    await openPot()
+    const title = region.getByRole("heading", { name: "No pote" }).element()
+    // The letters move when their font arrives.
+    await expect
+      .poll(() => {
+        const { top, height } = undo.element().getBoundingClientRect()
+        return Math.abs(top + height / 2 - getLettersMiddle(title))
+      })
+      .toBeLessThan(1)
+    const button = undo.element().getBoundingClientRect()
+    const line = region.getByRole("status").element()
+    const { left, right } = region.element().getBoundingClientRect()
+    expect(button.right).toBeCloseTo(right, 0)
+    expect(line.getBoundingClientRect().left).toBeCloseTo(left, 0)
+    expect(line.getBoundingClientRect().right).toBeCloseTo(right, 0)
+    // The letters start 4px below the top of their line.
+    if (width < 640) {
+      expect(line.getBoundingClientRect().top + 4).toBeGreaterThan(button.bottom)
+    }
+  })
+}

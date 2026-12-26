@@ -202,8 +202,26 @@ describe("a toast with an action", () => {
     await expect.element(page.getByText("aberto: sim")).toBeVisible()
     await getCloseButton(errorToast).click()
     await expect.element(undo).toBeVisible()
-    await getCloseButton(neutralToast).click()
+    // Not a click, which could still be the second tap of a double tap.
+    await pressFromKeyboard(getCloseButton(neutralToast))
     await expect.element(neutralToast).not.toBeInTheDocument()
+  })
+
+  test("a double tap on the X of the newer one does not close it too, and a later tap does", async () => {
+    await renderScreen()
+    await deleteThree.click()
+    await failButton.click()
+    await getCloseButton(errorToast).dblClick()
+    await expect.element(errorToast).not.toBeInTheDocument()
+    await expect.element(undo).toBeVisible()
+    await expect
+      .poll(async () => {
+        const close = getCloseButton(neutralToast).query()
+        close?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }))
+        await new Promise(requestAnimationFrame)
+        return neutralToast.query()
+      })
+      .toBeNull()
   })
 
   for (const width of [360, 320]) {

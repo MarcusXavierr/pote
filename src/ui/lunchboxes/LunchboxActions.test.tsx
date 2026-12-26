@@ -329,7 +329,7 @@ describe("Renomear", () => {
 })
 
 describe("Duplicar", () => {
-  test("puts a copy first, with the focus, and without the mark of a new one", async () => {
+  test("puts a copy first, with the focus", async () => {
     const store = createLunchboxes(FIRST, SECOND)
     await openPage(store)
     await choose(SECOND.name, "Duplicar")
@@ -339,7 +339,6 @@ describe("Duplicar", () => {
     await expect.element(copy).toBeInViewport()
     await expect.element(copy).toMatchTextContent("Salva hoje")
     await expect.element(copy).toMatchTextContent("Janta")
-    await expect.element(copy.getByText("Nova", { exact: true })).not.toBeInTheDocument()
     expect(store.saved).toHaveLength(3)
     const saved = store.saved.find(({ name }) => name.endsWith("(cópia)"))
     expect(saved?.pot).toEqual(SECOND.pot)

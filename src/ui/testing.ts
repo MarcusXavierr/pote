@@ -21,6 +21,18 @@ export function expectTapArea(button: Locator, height: number) {
   }
 }
 
+/** The middle of the capital letters, which is not the middle of their line. */
+export function getLettersMiddle(element: Element) {
+  const text = document.createRange()
+  text.selectNodeContents(element)
+  const context = document.createElement("canvas").getContext("2d")
+  if (!context) throw new Error("no canvas")
+  const { fontWeight, fontSize, fontFamily } = getComputedStyle(element)
+  context.font = `${fontWeight} ${fontSize} ${fontFamily}`
+  const { fontBoundingBoxAscent, actualBoundingBoxAscent } = context.measureText("M")
+  return text.getBoundingClientRect().top + fontBoundingBoxAscent - actualBoundingBoxAscent / 2
+}
+
 /** Checks every text on the screen, or only in `root`, for when it covers other texts. */
 export async function expectEnoughContrast(root: Element = document.body) {
   // In the middle of a movement the colors are not the ones people read, and one text can cover another.
@@ -115,6 +127,30 @@ export function expectSlide(places: number[], from: number) {
   expect(Math.min(...steps)).toBeGreaterThan(-0.5)
   expect(Math.max(...steps)).toBeLessThan(Math.abs(to - from) / 2)
   expect(new Set(places.map(Math.round)).size).toBeGreaterThan(4)
+}
+
+/**
+ * Call it before what closes the dialog. It resolves when the dialog starts to close, and holds it there until `finish`.
+ * It lasts 150 ms, and a slow computer could miss all of it.
+ */
+export function holdClosing() {
+  const dialog = document.querySelector("dialog")
+  if (!dialog) throw new Error("no dialog is open")
+  return new Promise<{ dialog: HTMLDialogElement; finish: () => void }>((resolve) => {
+    const observer = new MutationObserver(() => {
+      if (dialog.open) return
+      observer.disconnect()
+      const animations = dialog.getAnimations({ subtree: true })
+      for (const animation of animations) animation.pause()
+      resolve({
+        dialog,
+        finish: () => {
+          for (const animation of animations) animation.finish()
+        },
+      })
+    })
+    observer.observe(dialog, { attributeFilter: ["open"] })
+  })
 }
 
 async function emulateReducedMotion(value: "reduce" | "") {

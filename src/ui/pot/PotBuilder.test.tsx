@@ -258,15 +258,16 @@ describe("saving the pot as a lunchbox", () => {
     await expectEnoughContrast()
   })
 
-  test("leaves an empty pot with the suggested calories, and nothing to undo", async () => {
+  test("leaves the same pot, and nothing to undo", async () => {
     await openBuilder()
     await type(kcal, "800")
     await add(CHICKEN, RICE)
     await save.click()
     await name.fill("Frango")
     await submit.click()
-    await expect.element(page.getByText(EMPTY)).toBeVisible()
-    await expect.element(kcal).toHaveValue("650")
+    await expect.element(page.getByText("Marmita salva.")).toBeVisible()
+    await expect.element(kcal).toHaveValue("800")
+    await expect.element(getGrams(RICE)).toBeVisible()
     await expect.element(undo).toHaveAttribute("aria-disabled", "true")
   })
 

@@ -18,8 +18,6 @@ type LunchboxCardProps = OpenLunchbox & {
   now: Date
   /** Without the foods there are no numbers, and none are coming. */
   foodsFailed: boolean
-  /** It was just saved. */
-  isNew: boolean
   /** Undefined while the pot cannot be opened. */
   onUse: ((event: MouseEvent) => void) | undefined
   onRename: () => void
@@ -34,7 +32,6 @@ export function LunchboxCard({
   foods,
   now,
   foodsFailed,
-  isNew,
   onUse,
   ...menu
 }: LunchboxCardProps) {
@@ -45,20 +42,14 @@ export function LunchboxCard({
   return (
     <CardFrame
       titleId={titleId}
-      isNew={isNew}
       pot={draft?.pot}
       foods={foods}
       missing={foodsFailed ? "–" : NUMBER_COMING}
-      pills={
-        <>
-          <span className={`bg-surface-sunken text-ink-brand ${PILL}`}>
-            {/* "Qualquer uma" needs the question of the dialog to be understood. */}
-            {lunchbox.meal === "any" ? m.lunchbox_both_meals() : getMealName(lunchbox.meal)}
-          </span>
-          {isNew && (
-            <span className={`bg-brand-strong text-surface ${PILL}`}>{m.lunchbox_new()}</span>
-          )}
-        </>
+      pill={
+        <span className={`bg-surface-sunken text-ink-brand ${PILL}`}>
+          {/* "Qualquer uma" needs the question of the dialog to be understood. */}
+          {lunchbox.meal === "any" ? m.lunchbox_both_meals() : getMealName(lunchbox.meal)}
+        </span>
       }
       date={date}
       actions={
@@ -132,7 +123,7 @@ export const LoadingLunchboxCard = () => (
     pot={undefined}
     foods={new Map()}
     missing={NUMBER_COMING}
-    pills={<Placeholder className="h-6 w-16" />}
+    pill={<Placeholder className="h-6 w-16" />}
     date={<Placeholder className="h-[0.8em] w-24" />}
     actions={
       <>
@@ -153,20 +144,17 @@ export const CARD_ROWS = "sm:row-span-5 sm:grid sm:grid-rows-subgrid"
 const NAME = "text-item sm:text-section w-full font-black text-pretty wrap-anywhere"
 const PILL =
   "text-micro inline-flex min-h-6 items-center rounded-full px-2.5 max-[22.5rem]:px-2 font-extrabold"
-// Its green line already shows that it has the focus.
-const NEW = "ring-brand ring-2 focus-visible:outline-none"
 const DATE = "text-micro text-ink-muted font-semibold"
 const NUMBER_COMING = <Placeholder className="h-[0.7em] w-[1.8em]" />
 
 type CardFrameProps = {
   /** Undefined for a card that is only a place. */
   titleId?: string
-  isNew?: boolean
   pot: Pot | undefined
   foods: ReadonlyMap<string, Food>
   missing: ReactNode
-  pills: ReactNode
-  /** When it was used or saved. On a computer it goes after the pills, and on a phone beside the buttons. */
+  pill: ReactNode
+  /** When it was used or saved. On a computer it goes after the pill, and on a phone beside the buttons. */
   date: ReactNode
   actions: ReactNode
   /** The name. */
@@ -179,11 +167,10 @@ type CardFrameProps = {
  */
 const CardFrame = ({
   titleId,
-  isNew = false,
   pot,
   foods,
   missing,
-  pills,
+  pill,
   date,
   actions,
   children,
@@ -192,16 +179,16 @@ const CardFrame = ({
     tabIndex={-1}
     aria-hidden={!titleId}
     aria-labelledby={titleId}
-    className={`bg-surface shadow-card scroll-my-4 grid h-full grid-cols-[auto_minmax(0,1fr)] content-start gap-x-4 max-[22.5rem]:gap-x-3 gap-y-0 rounded-lg p-3.5 sm:grid-cols-1 sm:rounded-xl sm:p-4.5 ${CARD_ROWS} ${isNew ? NEW : ""}`}
+    className={`bg-surface shadow-card scroll-my-4 grid h-full grid-cols-[auto_minmax(0,1fr)] content-start gap-x-4 max-[22.5rem]:gap-x-3 gap-y-0 rounded-lg p-3.5 sm:grid-cols-1 sm:rounded-xl sm:p-4.5 ${CARD_ROWS}`}
   >
     <PotMiniature
       foods={pot ? getNamedFoods(pot, foods) : []}
-      // Narrower on the narrowest phones, so that the longest meal and "Nova" share a line.
+      // Narrower on the narrowest phones, so that the name and the longest meal have room.
       className="row-span-2 h-21 w-23 max-[22.5rem]:w-18 sm:row-span-1 sm:h-31.5 sm:w-full"
     />
     <div className="sm:mt-4">
       <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-        {pills}
+        {pill}
         <span className={`ms-0.5 max-sm:hidden ${DATE}`}>{date}</span>
       </div>
       {children}

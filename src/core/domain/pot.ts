@@ -19,6 +19,9 @@ export type PotFood = {
   base: number
 }
 
+/** A food with its grams, whoever chose them. */
+export type Weighed = Pick<PotFood, "food" | "grams">
+
 export type Pot = {
   /** Whole and above 0. Only the person changes it. */
   kcal: number
@@ -77,9 +80,20 @@ export function startPot(goals: Goals | null): Pot {
 
 /** The food must not be in the pot yet. */
 export function addFood(pot: Pot, food: Ingredient): Pot {
-  const added = { food, grams: 0, locked: false, moved: false, base: 0 }
-  return divide({ ...pot, foods: [added, ...pot.foods] }, food.id)
+  return divide({ ...pot, foods: [enter(food), ...pot.foods] }, food.id)
 }
+
+/** The automatic division of these foods, as if the person had only added them. They replace those of the pot. */
+export const divideFoods = (pot: Pot, foods: readonly Ingredient[]): Pot =>
+  divide({ ...pot, foods: foods.map(enter) })
+
+const enter = (food: Ingredient): PotFood => ({
+  food,
+  grams: 0,
+  locked: false,
+  moved: false,
+  base: 0,
+})
 
 export function removeFood(pot: Pot, id: string): Pot {
   return divide({ ...pot, foods: pot.foods.filter(({ food }) => food.id !== id) })
@@ -165,15 +179,22 @@ export function getGramsRange(pot: Pot, id: string): { min: number; max: number 
  * False when the foods add up to less than the pot, because nothing unlocked can take the rest.
  * An empty pot is false too.
  */
-export function reachesKcal({ kcal, foods }: Pot): boolean {
-  const roundingKcal = sum(foods.map((item) => 0.5 * getKcalPerGram(item)))
-  const missingKcal = kcal - getTotals(foods).kcal - roundingKcal
+export const reachesKcal = ({ kcal, foods }: Pot): boolean =>
+  isRounding(kcal - getTotals(foods).kcal, foods)
+
+/** Whether the foods add up to these calories. The grams are whole, so they can be a little above or below. */
+export const matchesKcal = (kcal: number, foods: readonly Weighed[]): boolean =>
+  isRounding(Math.abs(kcal - getTotals(foods).kcal), foods)
+
+/** Whether half a gram of each food has these calories. */
+function isRounding(kcal: number, foods: readonly Weighed[]): boolean {
+  const roundingKcal = sum(foods.map(({ food }) => (0.5 * food.per100g.kcal) / 100))
   // Whole millionths, because floating point keeps 87.5 g as 87.49999999999999.
-  return Math.round(missingKcal * 1e6) <= 0
+  return Math.round((kcal - roundingKcal) * 1e6) <= 0
 }
 
 /** Of the rounded grams, because that is what the person weighs. */
-export function getTotals(foods: readonly Pick<PotFood, "food" | "grams">[]) {
+export function getTotals(foods: readonly Weighed[]) {
   const total = (pick: (per100g: Food["per100g"]) => number) =>
     sum(foods.map(({ food, grams }) => (Math.round(grams) * pick(food.per100g)) / 100))
   return {
