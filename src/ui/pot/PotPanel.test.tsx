@@ -96,9 +96,13 @@ test("the drawing follows the pot", async () => {
   await expect
     .poll(() => getBlock(RICE).getBoundingClientRect().width / getArea().width)
     .toBeCloseTo(282 / 547, 1)
-  const rice = getBlock(RICE).getBoundingClientRect()
-  expect(rice.left).toBeCloseTo(getArea().left, 0)
-  expect(rice.height).toBeCloseTo(getArea().height, 0)
+  // The blocks can still be moving to their places here.
+  await expect
+    .poll(() => getBlock(RICE).getBoundingClientRect().left - getArea().left)
+    .toBeCloseTo(0, 0)
+  await expect
+    .poll(() => getBlock(RICE).getBoundingClientRect().height - getArea().height)
+    .toBeCloseTo(0, 0)
   expect(readLabel(RICE)).toBe("Arroz branco, cozido|282 g| · 361 kcal")
 
   await type(getGrams(CHICKEN), "900")
