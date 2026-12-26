@@ -9,19 +9,28 @@ import { LoadingPotPanel, PotPanel } from "./PotPanel"
 import { PotAddress, usePotAddress } from "./potAddress"
 import { usePot } from "./usePot"
 
+/**
+ * Whether the pot on the screen took the place of the loading page, and not of another pot. False when the page opened
+ * with the pot, as after a visit to the goals.
+ */
+function useIsAfterReading(isReady: boolean, opening: number) {
+  const [first, setFirst] = useState<number | null | undefined>(isReady ? null : undefined)
+  if (isReady && first === undefined) setFirst(opening)
+  return opening === first
+}
+
 /** The page where a pot is built: its drawing, its calories, the search and the foods in it. */
 export function PotBuilder() {
   const view = usePot()
   const list = useRef<HTMLDivElement>(null)
   const saveButton = useRef<HTMLButtonElement>(null)
   // The title, the button and the dialog follow it. They wait for it, or they would change under the finger.
-  const { lunchbox, isReading } = useLunchbox(
-    view.status === "ready" ? view.draft.lunchboxId : undefined
-  )
+  const { lunchbox, isReading } = useLunchbox(view.draft?.lunchboxId)
   const isOpen = view.status === "ready" && !isReading
   // While the address asks for another pot, this one is not the one to show.
   const { isSettled } = usePotAddress()
   const isReady = isOpen && isSettled
+  const isAfterReading = useIsAfterReading(isReady, view.opening)
   // Each tap on the button opens a new dialog, even while the last one is still closing.
   const [saveDialog, setSaveDialog] = useState({ id: 0, isOpen: false })
 
@@ -61,6 +70,7 @@ export function PotBuilder() {
               pot={view.draft.pot}
               foods={view.foods}
               goals={view.goals}
+              isAfterReading={isAfterReading}
               onEdit={view.edit}
               saveLabel={lunchbox ? m.lunchbox_update() : m.lunchbox_save()}
               onSave={() => setSaveDialog(({ id }) => ({ id: id + 1, isOpen: true }))}

@@ -5,12 +5,13 @@ import { m } from "../../paraglide/messages.js"
 import { overwriteGetLocale } from "../../paraglide/runtime.js"
 import {
   afterPaint,
-  expectEasyToTouch,
+  createSlow,
   expectEnoughContrast,
   expectTapArea,
   holdMotion,
   preferReducedMotion,
   press,
+  returnToTab,
   watchFrames,
 } from "../testing"
 import {
@@ -32,7 +33,9 @@ import {
 import { BEANS, BROCCOLI, CHICKEN, GROUND_BEEF, LONG, OIL, RICE } from "./testFoods"
 
 const legend = page.getByText(/^A marquinha é a média sugerida/)
-const link = page.getByRole("link", { name: "Definir metas pra comparar", exact: true })
+/** Only without saved goals. */
+const notice = page.getByText(/^Usando a meta padrão de/)
+const link = page.getByRole("link", { name: "Mudar metas", exact: true })
 const question = page.getByText("Usou óleo ou azeite no preparo?")
 const suggested = page.getByText(/^recomendado pelas suas metas:/)
 
@@ -104,6 +107,7 @@ test("the bars show the pot next to the goals", async () => {
   expect(measureBar("carbs").filled).toBeCloseTo(0.92, 2)
   expect(measureBar("fiber").filled).toBeCloseTo(1, 2)
   await expect.element(legend).toBeVisible()
+  await expect.element(notice).not.toBeInTheDocument()
   await expect.element(link).not.toBeInTheDocument()
   await expectEnoughContrast()
 })
@@ -153,6 +157,7 @@ for (const width of [undefined, 1024, 360, 320]) {
     await openBuilder({ ...withGoals(DEFAULT_GOALS), potDraftStore: createStore(THREE) })
     await expect.element(legend).toBeVisible()
     await expect.element(suggested).not.toBeInTheDocument()
+    await settle()
     const getTop = () => Math.round(legend.element().getBoundingClientRect().top)
     const top = getTop()
     await type(kcal, "800")
@@ -165,23 +170,152 @@ for (const width of [undefined, 1024, 360, 320]) {
   })
 }
 
-describe("without goals there are only the totals, and a link", () => {
+/** Rice alone, next to the default goals. */
+const RICE_AMOUNTS = [
+  compared("13", "49"),
+  compared("143", "73"),
+  compared("1", "18"),
+  compared("8,1", "9"),
+]
+
+describe("without saved goals the pot is next to the default ones, and the card says so", () => {
   for (const [name, read] of [
     ["none saved", async () => null],
-    ["no meal", async () => withMeals({ kind: "typed", lunch: 0, dinner: 0 })],
     ["unreadable", () => Promise.reject(new Error("damaged"))],
   ] as const) {
     test(name, async () => {
       await openBuilder({ goalsStore: { read, save: async () => {} } })
       await add(RICE)
-      await expect.poll(getAmounts).toEqual(["13 g", "143 g", "1 g", "8,1 g"])
-      expect(document.querySelector("[data-bar]")).toBeNull()
-      await expect.element(question).not.toBeInTheDocument()
-      await expect.element(legend).not.toBeInTheDocument()
+      await expect.poll(getAmounts).toEqual(RICE_AMOUNTS)
+      expect(document.querySelectorAll("[data-bar]")).toHaveLength(4)
+      await expect.element(legend).toBeVisible()
+      await expect.element(question).toBeVisible()
+      await expect
+        .element(notice)
+        .toHaveTextContent("Usando a meta padrão de 2100 kcal por dia. Mudar metas")
       await expect.element(link).toHaveAttribute("href", "/metas")
-      expectEasyToTouch([link])
       await expectEnoughContrast()
+
+      // Where saved goals show their own calories.
+      await type(kcal, "800")
+      await expect.element(page.getByRole("definition").first()).toMatchTextContent("de ~60 g")
+      await expect.element(notice).toBeVisible()
+      await expect.element(card).not.toMatchTextContent(/suas metas/)
     })
+  }
+})
+
+test("saved goals without a meal have the bars, and no calories to recommend", async () => {
+  await openBuilder(withGoals(withMeals({ kind: "typed", lunch: 0, dinner: 0 })))
+  await add(RICE)
+  await expect.poll(getAmounts).toEqual(RICE_AMOUNTS)
+  expect(document.querySelectorAll("[data-bar]")).toHaveLength(4)
+  await expect.element(legend).toBeVisible()
+  await type(kcal, "800")
+  await expect.element(page.getByRole("definition").first()).toMatchTextContent("de ~60 g")
+  await expect.element(card).not.toMatchTextContent(/suas metas/)
+  await expect.element(notice).not.toBeInTheDocument()
+  await expectEnoughContrast()
+})
+
+describe("while the goals are read, nothing says that they are the default ones", () => {
+  for (const [name, saved] of [
+    ["none saved", null],
+    ["saved", DEFAULT_GOALS],
+  ] as const) {
+    test(name, async () => {
+      const reading = createSlow<Goals | null>()
+      await openBuilder({ goalsStore: { read: () => reading.promise, save: async () => {} } })
+      await expect.element(card).toBeVisible()
+      let wasSeen = notice.elements().length > 0
+      const observer = new MutationObserver(() => {
+        wasSeen ||= notice.elements().length > 0
+      })
+      observer.observe(document.body, { childList: true, subtree: true, characterData: true })
+      onTestFinished(() => observer.disconnect())
+      await afterPaint()
+      expect(wasSeen).toBe(false)
+
+      reading.finish(saved)
+      await expect.element(kcal).toBeVisible()
+      if (saved) expect(wasSeen).toBe(false)
+      else await expect.element(notice).toBeVisible()
+    })
+  }
+})
+
+test("goals saved in another tab take the notice away when the person comes back", async () => {
+  let saved: Goals | null = null
+  await openBuilder({
+    goalsStore: { read: async () => saved, save: async () => {} },
+    potDraftStore: createStore(THREE),
+  })
+  await expect.element(notice).toBeVisible()
+  saved = TWO_MEALS
+  returnToTab()
+  await expect.element(page.getByText(/^nas suas metas:/)).toBeVisible()
+  await expect.element(notice).not.toBeInTheDocument()
+  await expect.element(getGrams(RICE)).toHaveValue("282")
+})
+
+/** One box for each line that a part of the text takes. */
+function getLines(node: Node, start: number, end: number) {
+  const range = document.createRange()
+  range.setStart(node, start)
+  range.setEnd(node, end)
+  return [...range.getClientRects()]
+}
+
+describe("the notice keeps the number with its unit, and the link beside its last words", () => {
+  for (const locale of ["pt-BR", "en"] as const) {
+    for (const [width, calories] of [
+      [320, "650"],
+      [360, "650"],
+      [390, "650"],
+      [1024, "650"],
+      [1024, "9999"],
+      [1440, "650"],
+    ] as const) {
+      test(`${locale} at ${width}px with ${calories} kcal`, async () => {
+        onTestFinished(() => overwriteGetLocale(() => "pt-BR"))
+        overwriteGetLocale(() => locale)
+        // Below `lg` the page has 16px at each side, and here there are 24.
+        const viewport = width < 1024 ? width + 16 : width
+        await resize(viewport)
+        await openBuilder({
+          potDraftStore: createStore({ ...createSaved([[RICE, 508]]), kcal: Number(calories) }),
+        })
+        const change = page.getByRole("link", { name: m.pot_change_goals(), exact: true })
+        await expect.element(change).toBeVisible()
+        await settle()
+
+        const text = change.element().parentElement?.firstChild
+        const words = text?.textContent ?? ""
+        const start = words.indexOf("2100")
+        if (!text || start < 0) throw new Error("the notice has no calories")
+        const measure = () => {
+          const [linkBox, ...others] =
+            change.element().querySelector("span")?.getClientRects() ?? []
+          const end = getLines(text, 0, words.trimEnd().length).at(-1)
+          return {
+            linesOfTheNumber: getLines(text, start, start + "2100 kcal".length).length,
+            linesOfTheLink: 1 + others.length,
+            isBesideTheText:
+              linkBox && end && Math.abs(linkBox.top - end.top) < 2 && linkBox.left >= end.right,
+          }
+        }
+        await expect
+          .poll(measure)
+          .toEqual({ linesOfTheNumber: 1, linesOfTheLink: 1, isBesideTheText: true })
+        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(viewport)
+        if (width === 1024) {
+          const region = page.getByRole("region", { name: m.pot_kcal(), exact: true })
+          await expect.poll(() => region.element().clientHeight).toBe(616)
+        }
+        expectTapArea(change, 44)
+        await expectEnoughContrast()
+      })
+    }
   }
 })
 
@@ -279,6 +413,19 @@ describe("the question about the oil", () => {
     await expect.element(oilAdded).not.toBeInTheDocument()
   })
 
+  test("without saved goals, adding the oil and undoing it say the same", async () => {
+    await openBuilder({ potDraftStore: createStore(createSaved([[RICE, 508]])) })
+    await addOil.click()
+    await expect.element(getGrams(OIL)).toHaveValue("10")
+    await expect.element(question).not.toBeVisible()
+    await expect.element(card).toHaveFocus()
+    await expect.element(oilAdded).toBeInTheDocument()
+    await undo.click()
+    await expect.element(getGrams(RICE)).toHaveValue("508")
+    await expect.element(question).toBeVisible()
+    await expect.element(oilAdded).not.toBeInTheDocument()
+  })
+
   test("asks, and does not interrupt or warn", async () => {
     await openWithRice()
     await expect.element(question).toBeVisible()
@@ -327,6 +474,7 @@ describe("the question about the oil", () => {
   test("undoing while it closes opens it again from there", async () => {
     await openWithRice()
     await expect.element(addOil).toBeVisible()
+    await settle()
     const { height } = getTip().getBoundingClientRect()
     press(addOil)
     await expect.poll(() => holdTip(80)).not.toBe(0)
@@ -417,6 +565,147 @@ for (const width of [1440, 1024]) {
   })
 }
 
+/** Of each nutrient: a box on a phone, and a row on a computer. */
+const getBoxes = () =>
+  page
+    .getByRole("term")
+    .elements()
+    .map((name) => (name.parentElement ?? name).getBoundingClientRect())
+
+/** From the top of the card, so that nothing above it counts. */
+const getRowTops = () => {
+  const { top } = card.element().getBoundingClientRect()
+  return getBoxes().map((row) => Math.round(row.top - top))
+}
+
+describe("on a computer the rows use the height of the card, with and without the question", () => {
+  for (const width of [1440, 1024]) {
+    for (const [name, ports] of [
+      ["default goals", {}],
+      ["saved goals", withGoals(DEFAULT_GOALS)],
+    ] as const) {
+      test(`${name} at ${width}px`, async () => {
+        await resize(width)
+        await openBuilder(ports)
+        await expect.element(legend).toBeVisible()
+        const save = page.getByRole("button", { name: "Salvar marmita" })
+        const getTop = (part: typeof save) => part.element().getBoundingClientRect().top
+        const getFree = (above: Element) =>
+          Math.round(getTop(save) - above.getBoundingClientRect().bottom)
+        await expect.poll(() => getFree(legend.element())).toBe(60)
+        const closed = getRowTops()
+
+        await add(RICE)
+        await expect.element(question).toBeVisible()
+        await settle()
+        await expect.poll(() => getFree(getTip())).toBe(20)
+        // The first row stays, and the last one moves half of what the question takes.
+        const getMoves = () => getRowTops().map((top, row) => (closed[row] ?? 0) - top)
+        await expect.poll(() => getMoves()[0]).toBe(0)
+        await expect.poll(() => getMoves()[3]).toBe(40)
+      })
+    }
+  }
+})
+
+for (const width of [1440, 360]) {
+  test(`the rows do not jump when the pot is read, even with the question (${width})`, async () => {
+    // The page has 16px at each side on a phone, and here there are 24.
+    await resize(width === 360 ? width + 16 : width)
+    const reading = createSlow<Goals | null>()
+    await openBuilder({
+      goalsStore: { read: () => reading.promise, save: async () => {} },
+      potDraftStore: createStore(createSaved([[RICE, 508]])),
+    })
+    await expect.element(legend).toBeInTheDocument()
+    const before = getRowTops()
+    // As soon as it is on the page, or a slow computer would only see the end.
+    const held = new Promise<number>((resolve) => {
+      const observer = new MutationObserver(() => {
+        if (!document.querySelector("[data-oil-tip]")) return
+        observer.disconnect()
+        resolve(holdTip(0))
+      })
+      observer.observe(document.body, { childList: true, subtree: true })
+    })
+    reading.finish(DEFAULT_GOALS)
+    // On a phone it opens below the rows, and is there at once.
+    if (width === 1440) expect(await held).not.toBe(0)
+    else expect(await held).toBe(0)
+    expect(getRowTops()).toEqual(before)
+  })
+}
+
+test("a pot from another tab, also with the question, appears still", async () => {
+  await resize(1440)
+  const potDraftStore = createStore(createSaved([[RICE, 508]]))
+  await openBuilder({ ...withGoals(DEFAULT_GOALS), potDraftStore })
+  await expect.element(question).toBeVisible()
+  await settle()
+  const before = getRowTops()
+  const old = getTip()
+  await potDraftStore.save({ ...createSaved([[RICE, 547]]), kcal: 700 })
+  // As soon as it is on the page, or a slow computer would only see the end.
+  const arrived = new Promise<{ moving: number; rows: number[] }>((resolve) => {
+    const observer = new MutationObserver(() => {
+      if (old.isConnected) return
+      observer.disconnect()
+      resolve({ moving: holdTip(0), rows: getRowTops() })
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+  })
+  returnToTab()
+  expect(await arrived).toEqual({ moving: 0, rows: before })
+  await expect.element(kcal).toHaveValue("700")
+})
+
+describe("below a computer the nutrients are four equal boxes, also while the pot is read", () => {
+  for (const [width, columns] of [
+    [320, 2],
+    [360, 2],
+    [390, 2],
+    [480, 4],
+    [768, 4],
+  ] as const) {
+    test(`${columns} in each row at ${width}px`, async () => {
+      // The page has 16px at each side, and here there are 24.
+      await resize(width + 16)
+      const reading = createSlow<Goals | null>()
+      await openBuilder({
+        goalsStore: { read: () => reading.promise, save: async () => {} },
+        potDraftStore: createStore({
+          ...createSaved([
+            [CHICKEN, 400],
+            [RICE, 440],
+            [BEANS, 158],
+          ]),
+          kcal: 1300,
+        }),
+      })
+      const getSizes = () =>
+        getBoxes().map((box) => `${Math.round(box.width)} x ${Math.round(box.height)}`)
+      await expect.element(legend).toBeInTheDocument()
+      const sizes = getSizes()
+
+      reading.finish(DEFAULT_GOALS)
+      await expect.element(kcal).toBeVisible()
+      await expect.poll(getSizes).toEqual(sizes)
+      expect(new Set(sizes).size).toBe(1)
+      expect(new Set(getBoxes().map(({ top }) => Math.round(top))).size).toBe(4 / columns)
+      expect(new Set(getBoxes().map(({ left }) => Math.round(left))).size).toBe(columns)
+      for (const [index, amount] of page.getByRole("definition").elements().entries()) {
+        for (const text of amount.querySelectorAll("span:not(.sr-only)")) {
+          const { right } = getBoxes()[index] ?? new DOMRect()
+          const words = document.createRange()
+          words.selectNodeContents(text)
+          expect(words.getBoundingClientRect().right).toBeLessThanOrEqual(right - 12)
+        }
+      }
+      await expectEnoughContrast()
+    })
+  }
+})
+
 for (const width of [360, 390]) {
   test(`the legend fills two lines of the card at ${width}px`, async () => {
     // The page has 16px at each side, and here there are 24.
@@ -504,7 +793,7 @@ for (const width of [336, 1024]) {
   })
 }
 
-for (const width of [1440, 1024, 390, 360, 320]) {
+for (const width of [1440, 1024, 480, 390, 360, 320]) {
   test(`the largest numbers fit at ${width}px`, async () => {
     await resize(width)
     const goals: Goals = {

@@ -311,10 +311,10 @@ describe("the calories card", () => {
     const names = page.getByRole("term").elements()
     const values = page.getByRole("definition").elements()
     expect(names.map((name, index) => [name.textContent, values[index]?.textContent])).toEqual([
-      ["Proteína", "49 g"],
-      ["Carbo", "101 g"],
-      ["Gordura", "4 g"],
-      ["Fibras", "17,9 g"],
+      ["Proteína", "49 g de ~49 g de cerca de 49 g"],
+      ["Carbo", "101 g de ~73 g de cerca de 73 g"],
+      ["Gordura", "4 g de ~18 g de cerca de 18 g"],
+      ["Fibras", "17,9 g de ~9 g de cerca de 9 g"],
     ])
     await expectEnoughContrast()
   })
@@ -323,7 +323,7 @@ describe("the calories card", () => {
     await openBuilder()
     await add(RICE, LONG)
     const fiber = page.getByRole("definition").nth(3)
-    await expect.element(fiber).toMatchTextContent(/^[\d,]+ g$/)
+    await expect.element(fiber).toMatchTextContent(/^[\d,]+ g de ~9 g de cerca de 9 g$/)
     await expect.element(rows.filter({ hasText: LONG.name })).toMatchTextContent("fibra sem dado")
   })
 

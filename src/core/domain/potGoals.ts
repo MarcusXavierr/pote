@@ -1,5 +1,5 @@
 import type { Food } from "./food.ts"
-import { type Goals, type Grams, planDay, suggestGrams } from "./goals.ts"
+import { DEFAULT_GOALS, type Goals, type Grams, planDay, suggestGrams } from "./goals.ts"
 import { addFood, getTotals, PORTIONS, type Pot } from "./pot.ts"
 
 /** Where the marker is in every bar, from 0 to 1. */
@@ -18,8 +18,12 @@ type NutrientBar = {
 }
 
 export type PotComparison = {
-  /** The calories of the goals. Undefined when the pot already has the only suggested value. */
-  kcal?: { kind: "one"; kcal: number } | { kind: "perMeal"; lunch: number; dinner: number }
+  /** The calories of the goals. Undefined when the pot already has the only suggested value, or with no meal. */
+  kcal?:
+    | { kind: "one"; kcal: number }
+    | { kind: "perMeal"; lunch: number; dinner: number }
+    /** Nobody saved goals, so these are the default ones. */
+    | { kind: "default"; dailyKcal: number }
   /** Undefined for a nutrient whose suggestion rounds to 0 g. */
   bars: Record<keyof Grams, NutrientBar | undefined>
   /** The oil to ask about, with the whole grams it would get. */
@@ -27,17 +31,15 @@ export type PotComparison = {
 }
 
 /**
- * What the screen shows about the goals next to a pot. Undefined when the goals have no meal, which is the same as
- * no goals. `catalog` has the foods by id.
+ * What the screen shows about the goals next to a pot. `saved` is null when the person has no goals: the pot is then
+ * next to the default ones, and `kcal` says so. `catalog` has the foods by id.
  */
 export function compareWithGoals(
   pot: Pot,
-  goals: Goals,
+  saved: Goals | null,
   catalog: ReadonlyMap<string, Food>
-): PotComparison | undefined {
-  const { suggestions, meals } = planDay(goals)
-  if (suggestions.length === 0) return undefined
-
+): PotComparison {
+  const goals = saved ?? DEFAULT_GOALS
   const totals = getTotals(pot.foods)
   const suggested = suggestGrams(goals, pot.kcal)
   const compare = (nutrient: keyof Grams): NutrientBar | undefined => {
@@ -47,7 +49,9 @@ export function compareWithGoals(
   }
 
   return {
-    kcal: getKcalToMention(pot.kcal, meals.lunch.kcal, meals.dinner.kcal),
+    kcal: saved
+      ? getKcalToMention(pot.kcal, saved)
+      : { kind: "default", dailyKcal: goals.dailyKcal },
     bars: {
       protein: compare("protein"),
       carbs: compare("carbs"),
@@ -58,11 +62,13 @@ export function compareWithGoals(
   }
 }
 
-function getKcalToMention(potKcal: number, lunch: number, dinner: number): PotComparison["kcal"] {
+function getKcalToMention(potKcal: number, goals: Goals): PotComparison["kcal"] {
+  const { meals } = planDay(goals)
+  const [lunch, dinner] = [meals.lunch.kcal, meals.dinner.kcal]
   if (lunch !== 0 && dinner !== 0 && lunch !== dinner) return { kind: "perMeal", lunch, dinner }
   // One of them is 0, or both are the same.
   const kcal = Math.max(lunch, dinner)
-  return kcal === potKcal ? undefined : { kind: "one", kcal }
+  return kcal === 0 || kcal === potKcal ? undefined : { kind: "one", kcal }
 }
 
 /** Undefined when the person already counted a cooking fat, or when the pot would not give it a whole portion. */

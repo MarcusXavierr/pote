@@ -68,7 +68,8 @@ const withMeals = (split: MealSplit): Goals => ({ ...DEFAULT_GOALS, split })
 const createPot = (kcal: number, foods: Food[]): Pot =>
   foods.reduce(addFood, { ...startPot(DEFAULT_GOALS), kcal })
 
-const compare = (pot: Pot, goals = DEFAULT_GOALS) => compareWithGoals(pot, goals, CATALOG)
+const compare = (pot: Pot, goals: Goals | null = DEFAULT_GOALS) =>
+  compareWithGoals(pot, goals, CATALOG)
 
 /** 100 g of a food with these nutrients, and goals that suggest these grams for its calories. */
 function comparePlate(
@@ -92,45 +93,45 @@ const toPercent = (filled = Number.NaN) => Math.round(filled * 100)
 
 describe("the bars", () => {
   test("are full at one and a half times the suggestion", () => {
-    const bars = comparePlate({ protein: 53, fat: 4.5, fiber: 14.6 })?.bars
-    assert.equal(toPercent(bars?.protein?.filled), 71)
-    assert.equal(toPercent(bars?.fat?.filled), 16)
-    assert.equal(bars?.fiber?.filled, 1)
+    const bars = comparePlate({ protein: 53, fat: 4.5, fiber: 14.6 }).bars
+    assert.equal(toPercent(bars.protein?.filled), 71)
+    assert.equal(toPercent(bars.fat?.filled), 16)
+    assert.equal(bars.fiber?.filled, 1)
   })
 
   test("reach the marker at the suggestion, and stop at the end at twice as much", () => {
-    const bars = comparePlate({ protein: 50, fat: 38 })?.bars
-    assert.equal(bars?.protein?.filled, MARKER_PLACE)
+    const bars = comparePlate({ protein: 50, fat: 38 }).bars
+    assert.equal(bars.protein?.filled, MARKER_PLACE)
     assert.equal(bars.fat?.filled, 1)
     assert.equal(bars.fiber?.filled, 0)
   })
 
   test("do not exist for a suggestion that rounds to 0 g", () => {
-    const bars = comparePlate({ protein: 53, carbs: 20 }, { protein: 1, fat: 19, fiber: 0 })?.bars
-    assert.equal(bars?.protein?.goal, 1)
+    const bars = comparePlate({ protein: 53, carbs: 20 }, { protein: 1, fat: 19, fiber: 0 }).bars
+    assert.equal(bars.protein?.goal, 1)
     assert.equal(bars.carbs, undefined)
     assert.equal(bars.fiber, undefined)
     // 0.46 g for these calories.
     const small = compare(createPot(33, [RICE]))
-    assert.equal(small?.bars.fiber, undefined)
+    assert.equal(small.bars.fiber, undefined)
   })
 
   test("follow the calories of the pot", () => {
     const goals = withMeals(typed(700, 500))
     const pot = createPot(700, [CHICKEN, RICE, BEANS])
     const getProtein = (current: Pot) =>
-      Math.round(compare(current, goals)?.bars.protein?.goal ?? Number.NaN)
+      Math.round(compare(current, goals).bars.protein?.goal ?? Number.NaN)
     assert.equal(getProtein(pot), 53)
     assert.equal(getProtein(changeKcal(pot, 500).pot), 38)
   })
 
   test("follow new goals, on a pot that stays the same", () => {
     const pot = createPot(650, FIVE)
-    const before = compare(pot)?.bars.protein
+    const before = compare(pot).bars.protein
     const after = compare(pot, {
       ...DEFAULT_GOALS,
       macros: { kind: "preset", preset: "moreProtein" },
-    })?.bars.protein
+    }).bars.protein
     assert.equal(Math.round(before?.goal ?? 0), 49)
     assert.equal(Math.round(after?.goal ?? 0), 65)
     assert.ok((after?.filled ?? 1) < (before?.filled ?? 0))
@@ -138,7 +139,7 @@ describe("the bars", () => {
 })
 
 const getKcal = (kcal: number, split: MealSplit) =>
-  compare(createPot(kcal, []), withMeals(split))?.kcal
+  compare(createPot(kcal, []), withMeals(split)).kcal
 
 describe("the calories of the goals", () => {
   test("are there only when the pot has others", () => {
@@ -161,11 +162,32 @@ describe("the calories of the goals", () => {
   })
 })
 
-test("goals without a meal compare nothing", () => {
-  assert.equal(compare(createPot(650, FIVE), withMeals(typed(0, 0))), undefined)
+test("goals without a meal have bars and no calories to mention", () => {
+  const pot = createPot(650, FIVE)
+  const { kcal, bars } = compare(pot, withMeals(typed(0, 0)))
+  assert.equal(kcal, undefined)
+  assert.deepEqual(bars, compare(pot).bars)
 })
 
-const getOil = (pot: Pot, goals = DEFAULT_GOALS) => compare(pot, goals)?.oil
+describe("without saved goals", () => {
+  test("the pot is next to the default ones", () => {
+    const pot = createPot(650, [RICE])
+    const { bars, oil } = compare(pot, null)
+    assert.deepEqual(bars, compare(pot).bars)
+    assert.deepEqual(oil, { food: OIL, grams: 10 })
+  })
+
+  test("the calories are always the default ones of the day", () => {
+    for (const kcal of [650, 800]) {
+      assert.deepEqual(compare(createPot(kcal, []), null).kcal, {
+        kind: "default",
+        dailyKcal: 2100,
+      })
+    }
+  })
+})
+
+const getOil = (pot: Pot, goals = DEFAULT_GOALS) => compare(pot, goals).oil
 
 describe("the oil", () => {
   test("is offered from the first food, with what it would get", () => {
@@ -181,8 +203,8 @@ describe("the oil", () => {
   })
 
   test("is not offered with half of the suggested fat or more", () => {
-    assert.equal(comparePlate({ fat: 9.4 })?.oil?.food, OIL)
-    assert.equal(comparePlate({ fat: 9.5 })?.oil, undefined)
+    assert.equal(comparePlate({ fat: 9.4 }).oil?.food, OIL)
+    assert.equal(comparePlate({ fat: 9.5 }).oil, undefined)
     assert.equal(getOil(createPot(650, [GROUND_BEEF, RICE, BEANS, BROCCOLI])), undefined)
   })
 
@@ -216,6 +238,6 @@ describe("the oil", () => {
 
   test("needs to be in the catalog", () => {
     const catalog = new Map([[RICE.id, RICE]])
-    assert.equal(compareWithGoals(createPot(650, [RICE]), DEFAULT_GOALS, catalog)?.oil, undefined)
+    assert.equal(compareWithGoals(createPot(650, [RICE]), DEFAULT_GOALS, catalog).oil, undefined)
   })
 })

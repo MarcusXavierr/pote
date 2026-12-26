@@ -12,6 +12,7 @@ declare global {
   interface Window {
     /** What these tests watch in the page. */
     seen: Set<string>
+    sawNotice: boolean
     transitions: number
   }
 }
@@ -30,6 +31,7 @@ const getGrams = (page: Page, food: keyof typeof FOODS) =>
   page.getByRole("textbox", { name: `Gramas de ${FOODS[food]}`, exact: true })
 const getAllGrams = (page: Page) => page.locator("[data-food] input")
 const getKcal = (page: Page) => page.getByRole("textbox", { name: "Calorias do pote" })
+const getProtein = (page: Page) => page.getByRole("definition").first()
 const getLock = (page: Page, food: keyof typeof FOODS) =>
   page.getByRole("button", { name: `Fixo: ${FOODS[food]}` })
 const getMore = (page: Page) =>
@@ -82,6 +84,18 @@ async function openFromMenu(page: Page, screen: "builder" | "goals") {
   await expectScreen(page, "pt-BR", screen)
 }
 
+/** Watches every frame, from the first one, for the notice that the goals are the default ones. */
+const watchNotice = (page: Page) =>
+  page.addInitScript(() => {
+    window.sawNotice = false
+    const look = () => {
+      window.sawNotice ||= /Mudar metas|meta padrão/.test(document.documentElement.textContent)
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+const sawNotice = (page: Page) => page.evaluate(() => window.sawNotice)
+
 test("a link shares the pot, and the address of the changed one shares it again", async ({
   page,
   browser,
@@ -120,13 +134,17 @@ test("a link shares the pot, and the address of the changed one shares it again"
     }
     requestAnimationFrame(look)
   })
-  await page.goto(`/?m=${LINK}`)
+  await watchNotice(page)
+  const response = await page.goto(`/?m=${LINK}`)
+  expect(await response?.text()).not.toMatch(/Mudar metas|meta padrão/)
   await expect(getKcal(page)).toHaveValue("560")
   await expectGrams(page, LINK_GRAMS)
   const seen = await page.evaluate(() => [...window.seen])
   expect(seen).toContain("560")
   // The draft, and the calories of an empty pot.
   for (const other of ["353", "125", "650", "775"]) expect(seen).not.toContain(other)
+  await expect(getProtein(page)).toContainText("de ~56 g")
+  expect(await sawNotice(page)).toBe(false)
 
   await page.reload()
   await expectGrams(page, LINK_GRAMS)
@@ -135,12 +153,20 @@ test("a link shares the pot, and the address of the changed one shares it again"
   await getGrams(page, "rice").press("Enter")
   const changed = "/?m=560.t410-124.t3-150.t561-167.t100-80.t109-80"
   await expect(page).toHaveURL(changed)
+  expect(await sawNotice(page)).toBe(false)
 
   const context = await browser.newContext({ baseURL })
   const friend = await context.newPage()
+  await watchNotice(friend)
   await friend.goto(changed)
   await expectGrams(friend, ["124", "150", "167", "80", "80"])
   await expect(getKcal(friend)).toHaveValue("560")
+  // The friend has no goals, so the pot is next to the default ones.
+  await expect(getProtein(friend)).toContainText("de ~42 g")
+  await expect(friend.locator("[data-bar]")).toHaveCount(4)
+  await expect(friend.getByText(/^Usando a meta padrão de 2100\s*kcal por dia\./)).toBeVisible()
+  // The same watcher does see it here.
+  expect(await sawNotice(friend)).toBe(true)
   await context.close()
   expect(errors).toEqual([])
 })

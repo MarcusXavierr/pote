@@ -17,7 +17,7 @@ import { getShown, POT_DRAFT_KEY, type StoredPot, usePotEditor } from "./PotProv
 
 export type PotView =
   /** What the pot needs is still being read. */
-  | { status: "loading" }
+  | { status: "loading"; draft?: undefined; opening: number }
   | {
       status: "ready"
       draft: PotDraft
@@ -56,7 +56,7 @@ export function usePot(): PotView {
     }
   }, [isOpening, saved, foods, goals, dispatch])
 
-  if (!editor || isWaiting) return { status: "loading" }
+  if (!editor || isWaiting) return { status: "loading", opening }
   return {
     status: "ready",
     draft: followGoals(editor.draft, goals),
