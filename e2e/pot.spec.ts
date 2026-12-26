@@ -104,12 +104,12 @@ test("the pot survives a visit to the goals, a reload and the other language", a
   await page.getByRole("link", { name: "English", exact: true }).click()
   await expect(page).toHaveURL(`${SCREENS.en.builder.path}?m=1200.t3-300.t410-513`)
   await expectPot(page, "en")
-  const setGoals = page.getByRole("link", { name: "Set goals to compare", exact: true })
-  await expect(setGoals).toHaveAttribute("href", SCREENS.en.goals.path)
+  const changeGoals = page.getByRole("link", { name: "Change goals", exact: true })
+  await expect(changeGoals).toHaveAttribute("href", SCREENS.en.goals.path)
   expect(errors).toEqual([])
 })
 
-test("setting goals on the way brings the comparison and the question about the oil", async ({
+test("the first pot is next to the default goals, and saving goals takes the notice away", async ({
   page,
 }) => {
   const errors = collectBrowserErrors(page)
@@ -119,14 +119,20 @@ test("setting goals on the way brings the comparison and the question about the 
   const addOil = page.getByRole("button", { name: "Pôr 10 g de azeite", exact: true })
   const oil = page.getByRole("textbox", { name: "Gramas de Azeite de oliva extra virgem" })
   const undo = page.getByRole("button", { name: "Desfazer" })
+  const bars = page.locator("[data-bar]")
+  const notice = page.getByText(/^Meta padrão: 2100\s*kcal por dia/)
+  const changeGoals = page.getByRole("link", { name: "Mudar metas", exact: true })
 
   await page.goto("/")
   await add(page, rice)
-  await expect(protein).toHaveText("13 g")
-  await expect(addOil).toHaveCount(0)
+  await expect(protein).toContainText("de ~49 g")
+  await expect(bars).toHaveCount(4)
+  await expect(notice).toBeVisible()
+  await expect(addOil).toBeVisible()
 
-  await page.getByRole("link", { name: "Definir metas pra comparar", exact: true }).click()
+  await changeGoals.click()
   await expect(page).toHaveURL(SCREENS["pt-BR"].goals.path)
+  // Even the same goals, once they are saved, are the person's own.
   await page.getByRole("button", { name: "Salvar metas" }).click()
   await expect(page.getByRole("button", { name: "Metas salvas" })).toBeVisible()
   await openMenu(page)
@@ -134,11 +140,18 @@ test("setting goals on the way brings the comparison and the question about the 
 
   await expect(getGrams(page, "pt-BR", "rice")).toHaveValue("508")
   await expect(protein).toContainText("de ~49 g")
+  await expect(bars).toHaveCount(4)
+  await expect(notice).toHaveCount(0)
+  await expect(changeGoals).toHaveCount(0)
   await expect(page.getByText("Usou óleo ou azeite no preparo?")).toBeVisible()
   await addOil.click()
   await expect(oil).toHaveValue("10")
   await expect(getKcal(page, "pt-BR")).toHaveValue("650")
   await expect(addOil).toBeHidden()
+  const counted = page.getByText(/^Você usou óleo no preparo, então contamos 10\s*g de azeite/)
+  await expect(counted).toBeVisible()
+  // It comes from the pot, so nothing has to remember it.
+  await expect(page).toHaveURL(/t260-10/)
   await undo.click()
   await expect(oil).toHaveCount(0)
   await expect(addOil).toBeVisible()
@@ -172,6 +185,8 @@ test.describe("without JavaScript", () => {
       await expect(page.getByRole("definition")).toHaveText(["0 g", "0 g", "0 g", "0 g"], {
         useInnerText: true,
       })
+      // Nothing works here, not even the goals page.
+      await expect(page.getByRole("link", { name: /Mudar metas|Change goals/ })).toHaveCount(0)
     })
   }
 })

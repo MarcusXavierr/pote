@@ -125,7 +125,7 @@ export const LoadingPotTray = () => (
 /** As tall as the space it gets. Its corners are the ones of the blocks plus the space around them. */
 const TrayFrame = ({ children }: { children: ReactNode }) => (
   <div className="bg-surface shadow-pot flex flex-1 flex-col rounded-[calc(var(--radius-md)+0.625rem)] p-2.5 lg:rounded-xl lg:p-3.5">
-    <div className="relative isolate min-h-62.5 flex-1 sm:min-h-80 lg:min-h-100">{children}</div>
+    <div className="relative isolate min-h-62.5 flex-1 sm:min-h-80 lg:min-h-86">{children}</div>
   </div>
 )
 

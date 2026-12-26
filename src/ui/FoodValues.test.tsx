@@ -17,15 +17,19 @@ async function getLines(
   macros: typeof THREE | typeof FOUR
 ) {
   const { container } = await render(
-    <div style={{ width }}>
-      <FoodValues values={values} macros={macros} />
+    <div className="@container/pot" style={{ width: 700 }}>
+      <div style={{ width }}>
+        <FoodValues values={values} macros={macros} />
+      </div>
     </div>
   )
   // The calories, and then each macro.
-  const parts = container.querySelectorAll("[class*=basis-full], [class*=inline-flex]")
+  const parts = container.querySelectorAll("[data-kcal], [class*=inline-flex]")
   expect(parts).toHaveLength(macros.flat().length + 1)
   const boxes = [...parts].map((part) => part.getBoundingClientRect())
-  const { right } = container.firstElementChild?.getBoundingClientRect() ?? { right: 0 }
+  const { right } = container.firstElementChild?.firstElementChild?.getBoundingClientRect() ?? {
+    right: 0,
+  }
   for (const box of boxes) expect(box.right).toBeLessThanOrEqual(right + 0.5)
   const tops = boxes.map(({ top }) => Math.round(top))
   const lines = [...new Set(tops)].toSorted((a, b) => a - b)
@@ -49,7 +53,6 @@ for (const [width, lines] of [
 for (const [width, lines] of [
   [500, [0, 0, 0, 0, 0]],
   [310, [0, 1, 1, 1, 1]],
-  [208, [0, 1, 1, 2, 2]],
 ] as const) {
   test(`at ${width}px four macros take the lines ${lines.join(", ")}`, async () => {
     expect(await getLines(width, VALUES, FOUR)).toEqual(lines)

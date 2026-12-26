@@ -121,7 +121,7 @@ const PanelFrame = ({ titleRef, name, weight, children }: PanelFrameProps) => (
       {weight}
     </div>
     {/* The smallest tray and the place below it. */}
-    <div className="flex min-h-86.5 flex-col sm:min-h-104 lg:min-h-126">{children}</div>
+    <div className="flex min-h-86.5 flex-col sm:min-h-104 lg:min-h-112">{children}</div>
   </section>
 )
 

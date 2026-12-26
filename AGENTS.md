@@ -69,7 +69,7 @@ The builder writes the pot to `m`, in the query, a moment after each change, so 
 
 `layoutPot` in `src/core/domain` decides the place of each block in the drawing of the pot. `PotTray` is the large drawing, which animates and can be tapped, and `PotMiniature` is the small one, which works on a page without Motion.
 
-`compareWithGoals` in `src/core/domain` decides everything the calories card says about the goals: the bars, the calories to mention and when to ask about the oil. The oil is a question, never a warning about the fat.
+`compareWithGoals` in `src/core/domain` decides everything the calories card says about the goals: the bars, the calories to mention and when to ask about the oil. Without saved goals it uses `DEFAULT_GOALS` and says so, and the card shows a notice in place of the recommended calories. In the rest of the app `goals` stays `null`, because only that tells that nobody saved them. The oil is a question, never a warning about the fat. While that olive oil is in the pot, a message says so in its place: it is derived from the pot and never stored.
 
 `Dialog` is the only modal. While it is open, a toast shows inside it, because the rest of the page takes no taps. A toast can have one action, such as "Desfazer", and then it comes back after a newer toast that has none.
 

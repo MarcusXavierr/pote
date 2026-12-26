@@ -21,7 +21,7 @@ const MAX_KCAL = 9999
 type CaloriesCardProps = {
   pot: Pot
   foods: ReadonlyMap<string, Food>
-  /** Null when there are none. */
+  /** Null when none are saved: the card then uses the default ones. */
   goals: Goals | null
   onEdit: (edit: PotEdit) => void
   saveLabel: string
@@ -47,11 +47,11 @@ export function CaloriesCard({
     onCommit: (kcal) => onEdit({ type: "typeKcal", kcal }),
   })
   const { grams, protein, carbs, fat, fiber } = getTotals(pot.foods)
-  const comparison = goals ? compareWithGoals(pot, goals, foods) : undefined
+  const comparison = compareWithGoals(pot, goals, foods)
   const card = useRef<HTMLElement>(null)
   const [addedOil, setAddedOil] = useState<string>()
   // So that the next time is announced again, and this one does not come back.
-  if (comparison?.oil && addedOil !== undefined) setAddedOil(undefined)
+  if (comparison.oil?.kind === "ask" && addedOil !== undefined) setAddedOil(undefined)
 
   function addOil(oil: Food) {
     onEdit({ type: "add", food: oil })
@@ -72,19 +72,17 @@ export function CaloriesCard({
           autoComplete="off"
         />
       }
-      goalsKcal={comparison && <GoalsKcal kcal={comparison.kcal} />}
+      goalsKcal={<GoalsKcal kcal={comparison.kcal} />}
       nutrients={{
         protein: formatWhole(protein),
         carbs: formatWhole(carbs),
         fat: formatTenth(fat),
         fiber: formatTenth(fiber),
       }}
-      bars={comparison?.bars}
-      note={
-        comparison ? m.pot_goals_legend() : <PageLink to="/metas">{m.pot_set_goals()}</PageLink>
-      }
+      bars={comparison.bars}
+      note={m.pot_goals_legend()}
     >
-      <OilTip oil={comparison?.oil} onAdd={addOil} />
+      <OilTip oil={comparison.oil} onAdd={addOil} />
       <output className="sr-only">{addedOil && m.foods_added({ food: addedOil })}</output>
       <SaveButton ref={saveButtonRef} label={saveLabel} disabled={grams === 0} onClick={onSave} />
     </CardFrame>
@@ -154,6 +152,15 @@ const GoalsKcal = ({
   <p
     className={`text-micro lg:text-support text-ink-muted mt-2.5 min-h-[1lh] leading-normal font-semibold lg:text-balance max-[22.5rem]:min-h-[2lh] lg:mt-0 lg:min-h-0 lg:flex-1 lg:text-end ${className}`}
   >
+    {kcal?.kind === "default" && (
+      // From one side of the card to the other, or one below the other beside the calories.
+      <span className="flex items-baseline justify-between gap-x-3 max-[22.5rem]:min-h-[inherit] max-[22.5rem]:items-center lg:flex-col lg:items-end">
+        <span>{m.pot_default_goals({ kcal: formatWhole(kcal.dailyKcal) })}</span>{" "}
+        <PageLink to="/metas" oneLine>
+          {m.pot_change_goals()}
+        </PageLink>
+      </span>
+    )}
     {kcal?.kind === "one" && (
       <>
         {m.pot_goals_kcal()} <GoalKcal kcal={kcal.kcal} />
@@ -182,11 +189,9 @@ const GoalKcal = ({ kcal }: { kcal: number }) => (
 type CardFrameProps = {
   cardRef?: Ref<HTMLElement>
   kcal: ReactNode
-  /** Undefined without goals. */
   goalsKcal: ReactNode
   nutrients: Record<keyof Grams, ReactNode>
-  /** Undefined without goals. */
-  bars: PotComparison["bars"] | "reading" | undefined
+  bars: PotComparison["bars"] | "reading"
   note: ReactNode
   children?: ReactNode
 }
@@ -217,8 +222,7 @@ function CardFrame({ cardRef, kcal, goalsKcal, nutrients, bars, note, children }
             key={macro}
             macro={macro}
             name={names[macro]}
-            bar={isReading ? "reading" : bars?.[macro]}
-            hasDot={!bars}
+            bar={isReading ? "reading" : bars[macro]}
           >
             {nutrients[macro]}
           </Nutrient>
@@ -255,14 +259,10 @@ const STRIP = {
 }
 
 const LOOKS = {
-  protein: {
-    ...CARD,
-    dot: "bg-macro-protein",
-    colors: "bg-macro-protein-tint text-macro-protein-ink",
-  },
-  carbs: { ...CARD, dot: "bg-macro-carb", colors: "bg-macro-carb-tint text-macro-carb-ink" },
-  fat: { ...CARD, dot: "bg-macro-fat", colors: "bg-macro-fat-tint text-macro-fat-ink" },
-  fiber: { ...STRIP, dot: "bg-macro-fiber", colors: "" },
+  protein: { ...CARD, colors: "bg-macro-protein-tint text-macro-protein-ink" },
+  carbs: { ...CARD, colors: "bg-macro-carb-tint text-macro-carb-ink" },
+  fat: { ...CARD, colors: "bg-macro-fat-tint text-macro-fat-ink" },
+  fiber: { ...STRIP, colors: "" },
 }
 
 type NutrientProps = {
@@ -270,23 +270,16 @@ type NutrientProps = {
   name: string
   /** Undefined when there is nothing to compare with. */
   bar: { goal: number; filled: number } | "reading" | undefined
-  /** Without bars, the dot is the only color of a row. */
-  hasDot: boolean
   children: ReactNode
 }
 
-function Nutrient({ macro, name, bar, hasDot, children }: NutrientProps) {
+function Nutrient({ macro, name, bar, children }: NutrientProps) {
   const look = LOOKS[macro]
   return (
     <div
       className={`flex rounded-md px-3 py-2.5 lg:text-ink lg:col-span-3 lg:grid lg:min-h-0 lg:grid-cols-subgrid lg:items-center lg:bg-transparent lg:p-0 ${look.row} ${look.colors}`}
     >
-      <dt className="text-micro leading-normal lg:text-body flex items-center gap-2 font-bold">
-        {hasDot && (
-          <span aria-hidden="true" className={`hidden size-2 rounded-full lg:block ${look.dot}`} />
-        )}
-        {name}
-      </dt>
+      <dt className="text-micro leading-normal lg:text-body font-bold">{name}</dt>
       <dd
         className={`text-micro lg:text-body lg:text-ink-muted flex leading-normal font-bold whitespace-nowrap tabular-nums lg:col-span-2 lg:grid lg:grid-cols-subgrid lg:items-center ${look.amounts}`}
       >
