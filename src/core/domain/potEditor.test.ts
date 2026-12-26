@@ -119,7 +119,7 @@ describe("the edits", () => {
   })
 })
 
-describe("starting over, after saving", () => {
+describe("Nova marmita", () => {
   const START: PotEdit = { type: "startOver" }
 
   test("gives the empty pot of the start, even after typed calories, and nothing to undo", () => {

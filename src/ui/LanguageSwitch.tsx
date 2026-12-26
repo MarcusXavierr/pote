@@ -1,6 +1,7 @@
-import { useHydrated, useLocation, useRouter } from "@tanstack/react-router"
+import { useHydrated, useLocation } from "@tanstack/react-router"
 import { m } from "../paraglide/messages.js"
 import { getLocale, type Locale, locales, localizeHref } from "../paraglide/runtime.js"
+import { useNewestSearch } from "./pot/potAddress"
 import { useIsUnknownUrl } from "./useIsUnknownUrl"
 
 // Each language shows its own name, so these are not messages.
@@ -11,13 +12,12 @@ const LANGUAGES: Record<Locale, { short: string; name: string }> = {
 
 export function LanguageSwitch() {
   const { pathname } = useLocation()
-  const { history } = useRouter()
+  const newestSearch = useNewestSearch()
   const hydrated = useHydrated()
   const isUnknownUrl = useIsUnknownUrl()
 
   // The prerendered HTML never has a query string, so the first render cannot have one either.
-  // It comes from the history because useLocation parses values: the id 12345e67 becomes a number.
-  const search = hydrated ? history.location.search : ""
+  const search = hydrated ? newestSearch : ""
 
   return (
     <nav

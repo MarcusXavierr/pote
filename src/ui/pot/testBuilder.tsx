@@ -41,11 +41,18 @@ export const withGoals = (goals: Goals) => ({
   goalsStore: { read: async () => goals, save: async () => {} },
 })
 
-export async function openBuilder(ports: Partial<Ports> = {}, foods: Food[] = FOODS) {
-  await renderWithPorts(<PotBuilder />, {
-    foodCatalog: { sources: [], load: async () => foods },
-    ...ports,
-  })
+/** It gives the history, which has the address. */
+export async function openBuilder(
+  ports: Partial<Ports> = {},
+  foods: Food[] = FOODS,
+  address = "/"
+) {
+  const { history } = await renderWithPorts(
+    <PotBuilder />,
+    { foodCatalog: { sources: [], load: async () => foods }, ...ports },
+    address
+  )
+  return history
 }
 
 export async function add(...foods: Food[]) {

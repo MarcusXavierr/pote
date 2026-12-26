@@ -29,7 +29,6 @@ import { useSlidingItems } from "../useSlidingItems"
 import { useDeleteLunchbox } from "./DeletedLunchboxes"
 import { explainFailure } from "./explainFailure"
 import { CARD_ROWS, LoadingLunchboxCard, LunchboxCard } from "./LunchboxCard"
-import { useNewLunchbox } from "./NewLunchbox"
 import { RenameDialog } from "./RenameDialog"
 import {
   type LunchboxesView,
@@ -178,7 +177,6 @@ function Lunchboxes({ edit, focusTitle, ...view }: LunchboxesProps) {
   const isNameSaved = lunchboxes.some(({ lunchbox }) =>
     matchesSearch(lunchbox, { text, meal: "all" })
   )
-  const [newId] = useNewLunchbox()
   const { cards, renaming, setRenaming, use, duplicate, remove } = useCardActions({
     found,
     lunchboxes,
@@ -244,7 +242,6 @@ function Lunchboxes({ edit, focusTitle, ...view }: LunchboxesProps) {
                 foods={foods}
                 now={readAt}
                 foodsFailed={foodsFailed}
-                isNew={lunchbox.id === newId}
                 onUse={edit && draft && ((event) => use(event, draft, edit))}
                 onRename={() => setRenaming(lunchbox)}
                 onDuplicate={() => duplicate(lunchbox)}
@@ -285,7 +282,6 @@ type CardActionsOptions = {
 function useCardActions({ found, lunchboxes, focusTitle }: CardActionsOptions) {
   const cards = useRef<HTMLDivElement>(null)
   const [renaming, setRenaming] = useState<Lunchbox>()
-  const [newId] = useNewLunchbox()
   const copyId = useRef<string>(undefined)
   const { lunchboxStore, readAgain } = useLunchboxStore()
   const deleteLunchbox = useDeleteLunchbox()
@@ -298,11 +294,6 @@ function useCardActions({ found, lunchboxes, focusTitle }: CardActionsOptions) {
   useLayoutEffect(() => {
     if (lastMove.current.count !== count) lastMove.current = { count, time: performance.now() }
   }, [count])
-
-  // The button that saved it went away with its page.
-  useEffect(() => {
-    if (newId !== undefined) findCard(cards, newId)?.focus({ preventScroll: true })
-  }, [newId])
 
   // In each render, because the copy comes when the list is read again.
   useEffect(() => {

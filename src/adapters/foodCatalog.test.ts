@@ -5,6 +5,8 @@ import { z } from "zod"
 import { COMMON_FOODS } from "../core/domain/commonFoods.ts"
 import type { FoodGroup } from "../core/domain/food.ts"
 import type { Locale } from "../core/domain/locale.ts"
+import { startPot } from "../core/domain/pot.ts"
+import { openPotLink, toPotLink } from "../core/domain/potLink.ts"
 import { searchFoods } from "../core/domain/searchFoods.ts"
 import { createFoodCatalog } from "./foodCatalog.ts"
 
@@ -124,6 +126,42 @@ test("every common food is in the file, once in the list", () => {
   )
   assert.equal(new Set(COMMON_FOODS).size, COMMON_FOODS.length)
 })
+
+test("every food can be in the link of a pot", async () => {
+  const foods = await createCatalog().load("pt-BR")
+  const catalog = new Map(foods.map((food) => [food.id, food]))
+  for (const food of foods) {
+    const item = { food, grams: 7, base: 7, locked: false, moved: false }
+    const link = toPotLink({ ...startPot(null), foods: [item] })
+    assert.ok(link, `${food.id} has no link`)
+    assert.deepEqual(
+      openPotLink(link, { catalog, goals: null })?.pot.foods.map((opened) => opened.food.id),
+      [food.id]
+    )
+  }
+})
+
+// People keep these links. If one fails, the change is wrong: never edit this list, only add to it.
+for (const [link, pot] of [
+  [
+    "560.t410-148.t3-100.t561-199.t100-80.t109-80",
+    "560 kcal: taco:410 148, taco:3 100, taco:561 199, taco:100 80, taco:109 80",
+  ],
+  [
+    "800.t410-88.t3-220.t561-124.t100-80.t109-80",
+    "560 kcal: taco:410 88, taco:3 220, taco:561 124, taco:100 80, taco:109 80",
+  ],
+  ["650.t410-409.t3-0", "650 kcal: taco:410 409, taco:3 0"],
+  ["650.u20047-528", "650 kcal: usda:20047 528"],
+] as const) {
+  test(`the old link ${link} still opens the same pot`, async () => {
+    const foods = await createCatalog().load("pt-BR")
+    const catalog = new Map(foods.map((food) => [food.id, food]))
+    const opened = openPotLink(link, { catalog, goals: null })?.pot
+    const items = opened?.foods.map(({ food, grams }) => `${food.id} ${grams}`)
+    assert.equal(`${opened?.kcal} kcal: ${items?.join(", ")}`, pot)
+  })
+}
 
 test("a food has its values by name, in the language of the page", async () => {
   const values = {

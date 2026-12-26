@@ -8,9 +8,14 @@ import { FOODS, LONG, RICE } from "../pot/testFoods"
 import { m } from "../../paraglide/messages.js"
 import { overwriteGetLocale } from "../../paraglide/runtime.js"
 import { renderWithPorts } from "../renderWithPorts"
-import { createSlow, expectEasyToTouch, expectEnoughContrast, expectTapArea } from "../testing"
+import {
+  createSlow,
+  expectEasyToTouch,
+  expectEnoughContrast,
+  expectTapArea,
+  getLettersMiddle,
+} from "../testing"
 import { LunchboxesPage } from "./LunchboxesPage"
-import { useNewLunchbox } from "./NewLunchbox"
 import { createLunchbox, createLunchboxes } from "./testLunchboxes"
 
 const NONE = "Nenhuma marmita salva ainda."
@@ -70,7 +75,6 @@ test("each card has the meal, the name and the numbers, the most recent first", 
   expect(second).toContain("Janta")
   // Nobody measured the fiber of one of the foods.
   expect(second).toContain("fibra 3,2 g")
-  await expect.element(cards.getByText("Nova", { exact: true })).not.toBeInTheDocument()
   await expectEnoughContrast()
 })
 
@@ -155,18 +159,6 @@ const choose = (meal: string) =>
 
 const expectNames = (...expected: string[]) =>
   expect.poll(() => names.elements().map((name) => name.textContent)).toEqual(expected)
-
-/** The middle of the capital letters, which is not the middle of their line. */
-function getLettersMiddle(element: Element) {
-  const text = document.createRange()
-  text.selectNodeContents(element)
-  const context = document.createElement("canvas").getContext("2d")
-  if (!context) throw new Error("no canvas")
-  const { fontWeight, fontSize, fontFamily } = getComputedStyle(element)
-  context.font = `${fontWeight} ${fontSize} ${fontFamily}`
-  const { fontBoundingBoxAscent, actualBoundingBoxAscent } = context.measureText("M")
-  return text.getBoundingClientRect().top + fontBoundingBoxAscent - actualBoundingBoxAscent / 2
-}
 
 describe("the line of the title", () => {
   for (const width of [320, 360, 390, 1440]) {
@@ -325,61 +317,17 @@ describe("the foods", () => {
   })
 })
 
-function MarkSecond() {
-  const [, setNewId] = useNewLunchbox()
-  return (
-    <button type="button" onClick={() => setNewId(SECOND.id)}>
-      Marcar
-    </button>
-  )
-}
-
-test("only the one that was just saved is new, and it has the focus", async () => {
-  await renderWithPorts(
-    <>
-      <MarkSecond />
-      <LunchboxesPage />
-    </>,
-    {
-      foodCatalog: { sources: [], load: async () => FOODS },
-      lunchboxStore: createLunchboxes(SECOND, FIRST),
-    }
-  )
-  await expect.element(cards).toHaveLength(2)
-  await page.getByRole("button", { name: "Marcar" }).click()
-  const isNew = cards.getByText("Nova", { exact: true })
-  await expect.element(isNew).toBeVisible()
-  expect(isNew.element().closest("article")).toBe(cards.nth(0).element())
-  await expect.element(page.getByRole("article", { name: SECOND.name })).toHaveFocus()
-  await expectEnoughContrast()
-  // Only once: the search must keep the focus.
-  const search = page.getByRole("searchbox")
-  await search.fill("janta")
-  await expect.element(cards).toHaveLength(1)
-  await expect.element(search).toHaveFocus()
-})
-
 for (const locale of ["pt-BR", "en"] as const) {
   for (const width of [320, 360]) {
-    test(`the longest meal and what marks a new one share a line at ${width}px (${locale})`, async () => {
+    test(`the longest meal takes one line at ${width}px (${locale})`, async () => {
       onTestFinished(() => overwriteGetLocale(() => "pt-BR"))
       overwriteGetLocale(() => locale)
       // The page has 16px at each side, and here there are 24.
       await resize(width + 16)
-      await renderWithPorts(
-        <>
-          <MarkSecond />
-          <LunchboxesPage />
-        </>,
-        { lunchboxStore: createLunchboxes({ ...SECOND, meal: "any", pot: createSaved([]) }) }
-      )
-      await page.getByRole("button", { name: "Marcar" }).click()
+      await openPage(createLunchboxes({ ...SECOND, meal: "any", pot: createSaved([]) }))
       const meal = page.getByText(m.lunchbox_both_meals(), { exact: true })
-      const isNew = cards.getByText(m.lunchbox_new(), { exact: true })
-      await expect.element(isNew).toBeVisible()
-      const [mealBox, newBox] = [meal, isNew].map((pill) => pill.element().getBoundingClientRect())
-      expect(newBox?.top).toBe(mealBox?.top)
-      expect(mealBox?.height).toBe(24)
+      await expect.element(meal).toBeVisible()
+      await expect.poll(() => meal.element().getBoundingClientRect().height).toBe(24)
     })
   }
 }

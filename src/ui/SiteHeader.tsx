@@ -1,4 +1,4 @@
-import { Link, linkOptions, useMatchRoute, useRouter } from "@tanstack/react-router"
+import { Link, linkOptions, useLocation, useMatchRoute, useRouter } from "@tanstack/react-router"
 import { useEffect, useId, useRef } from "react"
 import { m } from "../paraglide/messages.js"
 import { Icon } from "./Icon"
@@ -11,12 +11,19 @@ const NAV = linkOptions([
   { to: "/metas", label: m.nav_goals },
 ])
 
+/**
+ * Whether the builder is open with the person's own pot. Its link then adds nothing to the history, because it goes to
+ * the same pot. Over the pot of a link it does, so that Back returns to that one.
+ */
+const useIsOwnPotOpen = () => useLocation({ select: ({ state }) => state.ownPot === true })
+
 const CURRENT_PAGE = { exact: true, includeSearch: false }
 
 export function SiteHeader() {
+  const isOwnPotOpen = useIsOwnPotOpen()
   return (
     <header className="flex flex-wrap items-center gap-2 sm:gap-3">
-      <Link to="/" className="me-auto flex items-center gap-2.5">
+      <Link to="/" replace={isOwnPotOpen} className="me-auto flex items-center gap-2.5">
         <img src="/favicon.svg" alt="" width={42} height={42} />
         <span className="text-wordmark">
           pote<span className="text-brand">.</span>
@@ -31,6 +38,7 @@ export function SiteHeader() {
           <Link
             key={to}
             to={to}
+            replace={to === "/" && isOwnPotOpen}
             activeOptions={CURRENT_PAGE}
             className="text-label text-ink-muted aria-[current=page]:bg-surface aria-[current=page]:text-ink flex min-h-11 items-center justify-center rounded-full px-4 whitespace-nowrap transition-colors aria-[current=page]:shadow-sm"
           >
@@ -60,6 +68,7 @@ function MobileMenu() {
   const listRef = useRef<HTMLDivElement>(null)
   const matchRoute = useMatchRoute()
   const router = useRouter()
+  const isOwnPotOpen = useIsOwnPotOpen()
   const current = NAV.find(({ to }) => matchRoute({ to, includeSearch: false }))
 
   // The header stays on the screen when the page changes, so Back would leave the list open.
@@ -105,6 +114,7 @@ function MobileMenu() {
             <Link
               key={to}
               to={to}
+              replace={to === "/" && isOwnPotOpen}
               activeOptions={CURRENT_PAGE}
               // The effect above does not see a click on the page that is already open.
               onClick={() => hideList(listRef.current)}

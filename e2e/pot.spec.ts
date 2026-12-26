@@ -102,7 +102,7 @@ test("the pot survives a visit to the goals, a reload and the other language", a
 
   await openMenu(page)
   await page.getByRole("link", { name: "English", exact: true }).click()
-  await expect(page).toHaveURL(SCREENS.en.builder.path)
+  await expect(page).toHaveURL(`${SCREENS.en.builder.path}?m=1200.t3-300.t410-513`)
   await expectPot(page, "en")
   const setGoals = page.getByRole("link", { name: "Set goals to compare", exact: true })
   await expect(setGoals).toHaveAttribute("href", SCREENS.en.goals.path)

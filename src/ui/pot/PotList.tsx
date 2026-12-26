@@ -125,23 +125,28 @@ type ListFrameProps = {
 
 const ListFrame = ({ titleRef, line, onUndo, children }: ListFrameProps) => (
   <section aria-labelledby="pot-list" className="flex flex-col gap-3">
-    <div className="flex items-center justify-between gap-3">
-      <div>
+    <div>
+      <div className="flex items-center justify-between gap-3">
         <h2 id="pot-list" ref={titleRef} tabIndex={-1} className="text-section">
           {m.pot_title()}
         </h2>
-        <output className="text-support text-ink-muted block text-pretty">{line}</output>
+        <Button
+          variant="secondary"
+          size="icon"
+          icon="undo"
+          aria-disabled={!onUndo}
+          // Taller than the title, it would push away the line below. The margins leave the row as tall as the title, and
+          // are not the same because the middle of the letters is not the middle of their line.
+          className="-mt-2.5 -mb-2.25 flex-none sm:px-[18px]"
+          onClick={onUndo}
+        >
+          <span className="max-sm:sr-only">{m.pot_undo()}</span>
+        </Button>
       </div>
-      <Button
-        variant="secondary"
-        size="icon"
-        icon="undo"
-        aria-disabled={!onUndo}
-        className="flex-none sm:px-[18px]"
-        onClick={onUndo}
-      >
-        <span className="max-sm:sr-only">{m.pot_undo()}</span>
-      </Button>
+      {/* On a phone it goes below the button, which is taller than the title. */}
+      <output className="text-support text-ink-muted mt-1.5 block text-pretty sm:mt-0">
+        {line}
+      </output>
     </div>
     {children}
   </section>

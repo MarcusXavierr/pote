@@ -16,6 +16,9 @@ import { Icon } from "./Icon"
 
 const TOAST_MS = 8000
 
+/** The longest time between the two taps of a double tap. */
+export const DOUBLE_TAP_MS = 400
+
 export type Toast = {
   /** Only the look, and how urgently a screen reader says it. */
   tone: "error" | "neutral"
@@ -67,6 +70,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [change]
   )
 
+  // The second tap of a double tap would fall on the X of the toast that comes back, and with it goes the only way to
+  // undo. A click from the keyboard has no `detail`, and is never that tap.
+  const lastTap = useRef(Number.NEGATIVE_INFINITY)
+  function dismiss(id: number, { detail, timeStamp }: MouseEvent) {
+    if (detail !== 0 && timeStamp - lastTap.current < DOUBLE_TAP_MS) return
+    lastTap.current = timeStamp
+    close(id)
+  }
+
   const region = (
     <div
       aria-live="polite"
@@ -74,7 +86,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       className={`pointer-events-none fixed inset-x-0 z-50 flex justify-center px-4 ${place ? "top-3 sm:top-6" : "bottom-6"}`}
     >
       {current && (
-        <ToastCard key={current.id} id={current.id} toast={current.toast} onClose={close} />
+        <ToastCard
+          key={current.id}
+          id={current.id}
+          toast={current.toast}
+          onClose={close}
+          onDismiss={dismiss}
+        />
       )}
     </div>
   )
@@ -110,9 +128,15 @@ export function useToast(): ShowToast {
   return show
 }
 
-type ToastCardProps = { id: number; toast: Toast; onClose: (id: number) => void }
+type ToastCardProps = {
+  id: number
+  toast: Toast
+  onClose: (id: number) => void
+  /** Its X. */
+  onDismiss: (id: number, event: MouseEvent) => void
+}
 
-function ToastCard({ id, toast, onClose }: ToastCardProps) {
+function ToastCard({ id, toast, onClose, onDismiss }: ToastCardProps) {
   const { tone, message, action } = toast
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -167,7 +191,7 @@ function ToastCard({ id, toast, onClose }: ToastCardProps) {
       <button
         type="button"
         aria-label={m.close()}
-        onClick={() => onClose(id)}
+        onClick={(event) => onDismiss(id, event)}
         className="text-toast-ink-muted hover:text-toast-ink flex size-11 flex-none items-center justify-center rounded-full transition-colors"
       >
         <Icon name="close" />

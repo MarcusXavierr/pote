@@ -1,5 +1,4 @@
-import { useNavigate, useRouter } from "@tanstack/react-router"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { Food } from "../../core/domain/food"
 import type { Goals } from "../../core/domain/goals"
 import { type Lunchbox, type LunchboxMeal, suggestMeal } from "../../core/domain/lunchbox"
@@ -8,7 +7,7 @@ import { type PotDraft, toSavedPot } from "../../core/domain/potEditor"
 import { m } from "../../paraglide/messages.js"
 import { Button } from "../Button"
 import { Choice } from "../Choice"
-import { Dialog } from "../Dialog"
+import { Dialog, type DialogHandle } from "../Dialog"
 import { FoodSwatch } from "../FoodSwatch"
 import { formatWhole } from "../formatWhole"
 import { PotMiniature } from "../pot/PotMiniature"
@@ -16,7 +15,6 @@ import { useToast } from "../Toast"
 import { describeFailure } from "./explainFailure"
 import { getMealName } from "./getMealName"
 import { getNamedFoods } from "./getNamedFoods"
-import { useNewLunchbox } from "./NewLunchbox"
 import { PotCalories, PotMacros } from "./PotNumbers"
 import { useLunchboxName } from "./useLunchboxName"
 import { useSaveLunchbox } from "./useLunchboxes"
@@ -28,8 +26,8 @@ type SaveDialogProps = {
   foods: ReadonlyMap<string, Food>
   /** Null when there are none. */
   goals: Goals | null
-  /** The lunchbox is saved, and the page of the lunchboxes is about to open. */
-  onSaved: () => void
+  /** Gets the pot that was saved, which now comes from its lunchbox. The dialog closes after it. */
+  onSaved: (draft: PotDraft) => void
   onClosed: () => void
 }
 
@@ -44,7 +42,14 @@ function useOriginal(lunchbox: Lunchbox | undefined, potLunchboxId: string | und
   return opened?.id === potLunchboxId ? opened : undefined
 }
 
-/** Saves the pot as a lunchbox, with a name and a meal, and opens the page with all of them. */
+/** The text of the title and of the button. `keepLabel` holds the one that was pressed, for while the dialog closes. */
+function useLabel(isUpdate: boolean) {
+  const [kept, setKept] = useState<string>()
+  const label = kept ?? (isUpdate ? m.lunchbox_update() : m.lunchbox_save())
+  return { label, keepLabel: () => setKept(label) }
+}
+
+/** Saves the pot as a lunchbox, with a name and a meal. It says that it did after it closed. */
 export function SaveDialog({ lunchbox, draft, foods, goals, onSaved, onClosed }: SaveDialogProps) {
   // One for each opening, so that a second tap or a second try never saves two.
   const [newId] = useState(() => crypto.randomUUID())
@@ -52,48 +57,60 @@ export function SaveDialog({ lunchbox, draft, foods, goals, onSaved, onClosed }:
   const [meal, setMeal] = useState<LunchboxMeal>(
     () => lunchbox?.meal ?? suggestMeal(draft.pot.kcal, goals)
   )
-  // While it is saved the pot is emptied, and the dialog still shows the one that it sent.
-  const [sent, setSent] = useState<PotDraft>()
-  const { pot, lunchboxId } = sent ?? draft
+  const { pot, lunchboxId } = draft
   const original = useOriginal(lunchbox, lunchboxId)
   const namedFoods = getNamedFoods(pot, foods)
   const saveLunchbox = useSaveLunchbox()
-  const [, setNewId] = useNewLunchbox()
   const showToast = useToast()
-  const navigate = useNavigate()
-  const router = useRouter()
+  const dialog = useRef<DialogHandle>(null)
+  // From the first try until one fails, so that one opening never saves twice.
+  const isSaving = useRef(false)
+  const isClosed = useRef(false)
+  const done = useRef<string>(undefined)
+  const { label, keepLabel } = useLabel(original !== undefined)
 
   // `Dialog` already opened, with the focus on its X. It stays there when the form comes filled in, because the
   // keyboard of a phone would cover it.
   const { input } = name
   useEffect(() => {
     if (input.current?.value === "") input.current.focus()
-    void router.preloadRoute({ to: "/marmitas" })
-  }, [input, router])
+  }, [input])
+
+  // The toast would show inside the dialog and then jump out of it. The person can close it before the save ends.
+  function announce() {
+    if (isClosed.current && done.current) showToast({ tone: "neutral", message: done.current })
+  }
+
+  function handleClosed() {
+    isClosed.current = true
+    onClosed()
+    announce()
+  }
 
   async function save() {
-    if (sent) return
+    if (isSaving.current) return
     const typedName = name.getName()
     if (!typedName) return
-    setSent(draft)
+    isSaving.current = true
     const result = await saveLunchbox(
       { name: typedName, meal, pot: toSavedPot(draft) },
       { original, newId }
     ).catch(() => "refused" as const)
     if (result === "refused" || result === "unreadable") {
-      setSent(undefined)
+      isSaving.current = false
       showToast({ tone: "error", message: describeFailure(result) })
       return
     }
-    if (result === "created") setNewId(newId)
-    onSaved()
-    // The dialog stays open until the page changes.
-    await navigate({ to: "/marmitas" })
+    keepLabel()
+    done.current = result.isNew ? m.lunchbox_was_saved() : m.lunchbox_was_updated()
+    onSaved({ ...draft, lunchboxId: result.id })
+    dialog.current?.close()
+    announce()
   }
 
-  const label = original ? m.lunchbox_update() : m.lunchbox_save()
   return (
     <Dialog
+      ref={dialog}
       title={label}
       action={
         <Button
@@ -108,7 +125,7 @@ export function SaveDialog({ lunchbox, draft, foods, goals, onSaved, onClosed }:
         </Button>
       }
       onSubmit={save}
-      onClosed={onClosed}
+      onClosed={handleClosed}
     >
       <div className="bg-brand-tint flex items-center gap-4 rounded-lg p-3.5 max-[22.5rem]:gap-3 sm:gap-6 sm:p-4">
         <PotMiniature

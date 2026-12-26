@@ -8,6 +8,7 @@ import { createLunchboxStore } from "./adapters/lunchboxStore"
 import { createPotDraftStore } from "./adapters/potDraftStore"
 import { deLocalizeUrl, localizeUrl } from "./paraglide/runtime.js"
 import { routeTree } from "./routeTree.gen"
+import { parsePlainSearch, stringifyPlainSearch } from "./ui/plainSearch"
 import { type Ports, PortsProvider } from "./ui/ports"
 import { createQueryClient } from "./ui/queryClient"
 
@@ -27,6 +28,8 @@ export function getRouter() {
       input: ({ url }) => deLocalizeUrl(url),
       output: ({ url }) => localizeUrl(url),
     },
+    parseSearch: parsePlainSearch,
+    stringifySearch: stringifyPlainSearch,
     scrollRestoration: true,
     defaultPreload: "intent",
     defaultViewTransition: true,

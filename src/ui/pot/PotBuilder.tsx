@@ -6,6 +6,7 @@ import { useLunchbox } from "../lunchboxes/useLunchboxes"
 import { CaloriesCard, LoadingCaloriesCard } from "./CaloriesCard"
 import { LoadingPotList, PotList } from "./PotList"
 import { LoadingPotPanel, PotPanel } from "./PotPanel"
+import { PotAddress, usePotAddress } from "./potAddress"
 import { usePot } from "./usePot"
 
 /** The page where a pot is built: its drawing, its calories, the search and the foods in it. */
@@ -17,7 +18,10 @@ export function PotBuilder() {
   const { lunchbox, isReading } = useLunchbox(
     view.status === "ready" ? view.draft.lunchboxId : undefined
   )
-  const isReady = view.status === "ready" && !isReading
+  const isOpen = view.status === "ready" && !isReading
+  // While the address asks for another pot, this one is not the one to show.
+  const { isSettled } = usePotAddress()
+  const isReady = isOpen && isSettled
   // Each tap on the button opens a new dialog, even while the last one is still closing.
   const [saveDialog, setSaveDialog] = useState({ id: 0, isOpen: false })
 
@@ -44,6 +48,7 @@ export function PotBuilder() {
       <div className="grid grid-cols-1 gap-7 not-focus-within:[overflow-anchor:none] lg:grid-cols-[minmax(0,1.11fr)_minmax(0,1fr)]">
         {isReady ? (
           <>
+            <PotAddress />
             <PotPanel
               key={view.opening}
               name={lunchbox?.name}
@@ -97,14 +102,14 @@ export function PotBuilder() {
         </div>
       </div>
       {/* Outside what `opening` renews, or a pot from another tab would close it and lose the name. */}
-      {isReady && saveDialog.isOpen && (
+      {isOpen && saveDialog.isOpen && (
         <SaveDialog
           key={saveDialog.id}
           lunchbox={lunchbox}
           draft={view.draft}
           foods={view.foods}
           goals={view.goals}
-          onSaved={() => view.edit({ type: "startOver" })}
+          onSaved={(draft) => view.edit({ type: "use", draft })}
           onClosed={() => closeSaveDialog(saveDialog.id)}
         />
       )}

@@ -16,6 +16,7 @@ An accepted ADR is immutable. When a decision changes, do not edit the old recor
 | [0008](0008-store-each-value-as-versioned-json-and-never-erase-what-cannot-be-read.md) | Store each value as versioned JSON and never erase what cannot be read | accepted |
 | [0009](0009-order-equal-matches-by-common-foods-then-by-how-they-are-written.md) | Order equal matches by common foods, then by how they are written | accepted |
 | [0010](0010-check-each-lunchbox-on-its-own-and-refuse-to-save-over-an-unreadable-list.md) | Check each lunchbox on its own, and refuse to save over a list that cannot be read | accepted |
+| [0011](0011-keep-the-pot-in-the-query-as-readable-text.md) | Keep the pot in the query, as readable text | accepted |
 
 ## Adding one
 

@@ -10,10 +10,29 @@ import {
 } from "react"
 import { m } from "../paraglide/messages.js"
 import { IconButton } from "./Button"
-import { ToastPlace } from "./Toast"
+import { DOUBLE_TAP_MS, ToastPlace } from "./Toast"
 
-/** Closes it as the X does. */
+/** For after the button of the dialog did its job. The page ignores the second tap of a double tap on it. */
 export type DialogHandle = { close: () => void }
+
+/** How far from each other the two taps of a double tap fall. */
+const DOUBLE_TAP_PX = 40
+
+/**
+ * Covers the place of a tap until it cannot be the first of a double tap any more. The button of the dialog is gone, and
+ * the second one would press what the page has there. Nobody sees it, and the rest of the page takes every tap.
+ */
+function coverSecondTap({ clientX, clientY, timeStamp }: MouseEvent) {
+  const cover = document.createElement("div")
+  cover.className = "fixed z-50"
+  cover.style.inset = `${clientY - DOUBLE_TAP_PX}px auto auto ${clientX - DOUBLE_TAP_PX}px`
+  cover.style.width = cover.style.height = `${DOUBLE_TAP_PX * 2}px`
+  // Or it would take the focus from the button that opened the dialog.
+  cover.addEventListener("mousedown", (event) => event.preventDefault())
+  // The last one in the page, to be over a toast too.
+  document.body.append(cover)
+  setTimeout(() => cover.remove(), timeStamp + DOUBLE_TAP_MS - performance.now())
+}
 
 const SIZES = { normal: "sm:w-154", small: "sm:w-110" }
 
@@ -49,7 +68,14 @@ export function Dialog({
   const content = useRef<HTMLDivElement>(null)
   const contentEnd = useRef<HTMLDivElement>(null)
   const [hasMore, setHasMore] = useState(false)
-  useImperativeHandle(ref, () => ({ close: () => dialog.current?.close() }))
+  const lastTap = useRef<MouseEvent>(undefined)
+  useImperativeHandle(ref, () => ({
+    close: () => {
+      dialog.current?.close()
+      // Enter in a field is a click without a place.
+      if (lastTap.current?.detail) coverSecondTap(lastTap.current)
+    },
+  }))
 
   useEffect(() => {
     if (!contentEnd.current) return
@@ -84,7 +110,15 @@ export function Dialog({
   }
 
   return (
-    <dialog ref={dialog} aria-labelledby={titleId} onClose={finishClosing} className="dialog">
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      onClickCapture={({ nativeEvent }) => {
+        lastTap.current = nativeEvent
+      }}
+      onClose={finishClosing}
+      className="dialog"
+    >
       <form
         noValidate
         onSubmit={submit}

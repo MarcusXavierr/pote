@@ -13,7 +13,7 @@ import {
 import { useFoods } from "../foods/useFoods"
 import { useGoals } from "../goals/useGoals"
 import { usePorts } from "../ports"
-import { POT_DRAFT_KEY, type StoredPot, usePotEditor } from "./PotProvider"
+import { getShown, POT_DRAFT_KEY, type StoredPot, usePotEditor } from "./PotProvider"
 
 export type PotView =
   /** What the pot needs is still being read. */
@@ -34,23 +34,20 @@ export type PotView =
     }
 
 /**
- * The pot being edited. The first screen that uses it opens the saved one. When another tab saves a newer pot, or
- * Back restores a page that was left before the last change, the saved one opens again without the history.
+ * The pot being edited, or the one of a link while nobody changes it. The first screen that uses it opens the saved
+ * one. When another tab saves a newer pot, or Back restores a page that was left before the last change, the saved one
+ * opens again without the history. Under the pot of a link all this goes on without being seen.
  */
 export function usePot(): PotView {
-  const { editor, opening, dispatch } = usePotEditor()
+  const { own, link, opening, dispatch } = usePotEditor()
+  const editor = getShown({ own, link })
   const unopened = useUnopenedPot()
   const saved = unopened?.saved
-  const savedGoals = useGoals()
-  // Goals that cannot be read count as no goals. They are tried again in the background.
-  const goals = savedGoals.data ?? null
-  const isReadingGoals = savedGoals.isPending && savedGoals.errorUpdateCount === 0
-  const { data: list } = useFoods()
-  const foods = useMemo(() => new Map(list?.map((food) => [food.id, food])), [list])
+  const { goals, isReadingGoals, foods, hasFoods } = usePotData()
 
   // Without the foods, a pot has no names, and a saved one cannot even be opened.
-  const hasFood = [editor?.draft.pot, saved].some((pot) => pot && pot.foods.length > 0)
-  const isWaiting = isReadingGoals || (hasFood && !list)
+  const hasFood = [own?.draft.pot, saved].some((pot) => pot && pot.foods.length > 0)
+  const isWaiting = isReadingGoals || (hasFood && !hasFoods)
   const isOpening = unopened?.isRead && !isWaiting
 
   useEffect(() => {
@@ -72,9 +69,23 @@ export function usePot(): PotView {
   }
 }
 
+/** What opens a pot. */
+export function usePotData() {
+  const goals = useGoals()
+  const { data: list } = useFoods()
+  const foods = useMemo(() => new Map(list?.map((food) => [food.id, food])), [list])
+  return {
+    // Goals that cannot be read count as no goals. They are tried again in the background.
+    goals: goals.data ?? null,
+    isReadingGoals: goals.isPending && goals.errorUpdateCount === 0,
+    foods,
+    hasFoods: list !== undefined,
+  }
+}
+
 /** The saved pot, or undefined when the one being edited is already the newest. */
 function useUnopenedPot(): { saved: StoredPot; isRead: boolean } | undefined {
-  const { editor, stored } = usePotEditor()
+  const { own, stored } = usePotEditor()
   const { potDraftStore } = usePorts()
   const { data: saved, isPending } = useQuery({
     queryKey: POT_DRAFT_KEY,
@@ -82,7 +93,7 @@ function useUnopenedPot(): { saved: StoredPot; isRead: boolean } | undefined {
     queryFn: () => potDraftStore.read(),
     gcTime: Infinity,
   })
-  if (editor && (!saved || saved === stored)) return undefined
+  if (own && (!saved || saved === stored)) return undefined
   return { saved, isRead: !isPending }
 }
 

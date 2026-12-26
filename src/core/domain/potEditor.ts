@@ -36,7 +36,7 @@ export type PotEdit =
   | { type: "undo" }
   /** An empty pot, from no lunchbox. "Desfazer" does not cover this one and `use`: they clear the history. */
   | { type: "startOver" }
-  /** Puts a lunchbox in the place of the pot, exactly as it was saved. */
+  /** Puts a lunchbox in the place of the pot, exactly as it was saved. Saving the pot uses it too, to tie the two. */
   | { type: "use"; draft: PotDraft }
 
 export type PotEditor = {

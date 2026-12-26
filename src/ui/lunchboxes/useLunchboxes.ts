@@ -98,25 +98,25 @@ type SaveOptions = {
   newId: string
 }
 
-/** Saves over the lunchbox that the pot came from, or as a new one. "unreadable" saved nothing. */
+/** Saves over the lunchbox that the pot came from, or as a new one, and says which. "unreadable" saved nothing. */
 export function useSaveLunchbox() {
   const { lunchboxStore, readAgain } = useLunchboxStore()
 
   return async (
     typed: Pick<Lunchbox, "name" | "meal" | "pot">,
     { original, newId }: SaveOptions
-  ): Promise<"created" | "updated" | "unreadable"> => {
+  ): Promise<{ id: string; isNew: boolean } | "unreadable"> => {
     const now = new Date().toISOString()
     const update = original
       ? await lunchboxStore.change(original.id, { ...typed, lastUsedAt: now })
       : "missing"
     // Another tab can have deleted it since the screen read the list.
-    const isNew = update === "missing"
+    const isNew = !original || update === "missing"
     const result = isNew
       ? await lunchboxStore.save({ ...typed, id: newId, savedAt: now, lastUsedAt: null })
       : update
     if (result === "unreadable") return result
     await readAgain()
-    return isNew ? "created" : "updated"
+    return { id: isNew ? newId : original.id, isNew }
   }
 }

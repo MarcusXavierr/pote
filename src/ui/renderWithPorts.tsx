@@ -2,6 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query"
 import {
   createMemoryHistory,
   createRootRoute,
+  createRoute,
   createRouter,
   RouterContextProvider,
 } from "@tanstack/react-router"
@@ -9,7 +10,7 @@ import type { ReactNode } from "react"
 import { render } from "vitest-browser-react"
 import { AnimationProvider } from "./animation"
 import { DeletedLunchboxesProvider } from "./lunchboxes/DeletedLunchboxes"
-import { NewLunchboxProvider } from "./lunchboxes/NewLunchbox"
+import { parsePlainSearch, stringifyPlainSearch } from "./plainSearch"
 import { type Ports, PortsProvider } from "./ports"
 import { PotProvider } from "./pot/PotProvider"
 import { createQueryClient } from "./queryClient"
@@ -27,25 +28,34 @@ const EMPTY_PORTS: Ports = {
   },
 }
 
-/** Only for the links to have an address: the screen is what the test gives, and not a page. */
-const createTestRouter = () =>
-  createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() })
+/** Only for the links and the pot to have an address: the screen is what the test gives, and not a page. */
+function createTestRouter(address: string) {
+  const root = createRootRoute()
+  const router = createRouter({
+    routeTree: root.addChildren([createRoute({ getParentRoute: () => root, path: "/" })]),
+    history: createMemoryHistory({ initialEntries: [address] }),
+    parseSearch: parsePlainSearch,
+    stringifySearch: stringifyPlainSearch,
+  })
+  // `RouterProvider` does this, and there is none here.
+  router.history.subscribe(() => void router.load())
+  return router
+}
 
 /**
  * Renders with everything the app and its pages put around a screen, and these ports instead of the adapters. The
- * ports left out have nothing in them.
+ * ports left out have nothing in them. It gives the history, which has the address.
  */
-export function renderWithPorts(screen: ReactNode, ports: Partial<Ports>) {
-  return render(
-    <RouterContextProvider router={createTestRouter()}>
+export async function renderWithPorts(screen: ReactNode, ports: Partial<Ports>, address = "/") {
+  const router = createTestRouter(address)
+  const { unmount } = await render(
+    <RouterContextProvider router={router}>
       <QueryClientProvider client={createQueryClient()}>
         <PortsProvider ports={{ ...EMPTY_PORTS, ...ports }}>
           <AnimationProvider>
             <ToastProvider>
               <DeletedLunchboxesProvider>
-                <PotProvider>
-                  <NewLunchboxProvider>{screen}</NewLunchboxProvider>
-                </PotProvider>
+                <PotProvider>{screen}</PotProvider>
               </DeletedLunchboxesProvider>
             </ToastProvider>
           </AnimationProvider>
@@ -53,4 +63,5 @@ export function renderWithPorts(screen: ReactNode, ports: Partial<Ports>) {
       </QueryClientProvider>
     </RouterContextProvider>
   )
+  return { unmount, history: router.history }
 }
