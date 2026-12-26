@@ -289,8 +289,9 @@ describe("Renomear", () => {
     await rename.click()
     await expect.element(name).toHaveAccessibleDescription("Dê um nome pra marmita.")
     await expect.element(name).toHaveFocus()
-    expectEasyToTouch([name, rename])
     await expectEnoughContrast()
+    // After the contrast, which waits for the dialog to stop growing: before that, everything is a little smaller.
+    expectEasyToTouch([name, rename])
     await userEvent.keyboard("{Escape}")
     await expect.element(dialog).not.toBeInTheDocument()
     await expect.element(getMore(FIRST.name)).toHaveFocus()
