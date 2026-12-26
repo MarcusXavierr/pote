@@ -89,7 +89,7 @@ const watchNotice = (page: Page) =>
   page.addInitScript(() => {
     window.sawNotice = false
     const look = () => {
-      window.sawNotice ||= /Mudar metas|meta padrão/.test(document.documentElement.textContent)
+      window.sawNotice ||= /Mudar metas|Meta padrão/.test(document.documentElement.textContent)
       requestAnimationFrame(look)
     }
     requestAnimationFrame(look)
@@ -136,7 +136,7 @@ test("a link shares the pot, and the address of the changed one shares it again"
   })
   await watchNotice(page)
   const response = await page.goto(`/?m=${LINK}`)
-  expect(await response?.text()).not.toMatch(/Mudar metas|meta padrão/)
+  expect(await response?.text()).not.toMatch(/Mudar metas|Meta padrão/)
   await expect(getKcal(page)).toHaveValue("560")
   await expectGrams(page, LINK_GRAMS)
   const seen = await page.evaluate(() => [...window.seen])
@@ -164,7 +164,7 @@ test("a link shares the pot, and the address of the changed one shares it again"
   // The friend has no goals, so the pot is next to the default ones.
   await expect(getProtein(friend)).toContainText("de ~42 g")
   await expect(friend.locator("[data-bar]")).toHaveCount(4)
-  await expect(friend.getByText(/^Usando a meta padrão de 2100\s*kcal por dia\./)).toBeVisible()
+  await expect(friend.getByText(/^Meta padrão: 2100\s*kcal por dia/)).toBeVisible()
   // The same watcher does see it here.
   expect(await sawNotice(friend)).toBe(true)
   await context.close()

@@ -20,7 +20,7 @@ type MacroBarProps = {
 export function MacroBar({ macro, filled, className = "" }: MacroBarProps) {
   const { fill, rest } = COLORS[macro]
   return (
-    <div aria-hidden="true" data-bar={macro} className={`relative h-2 lg:h-6 ${className}`}>
+    <div aria-hidden="true" data-bar={macro} className={`relative h-2 lg:h-3.5 ${className}`}>
       <div className={`bg-surface h-full rounded-full ${rest}`}>
         {/* The least it shows is this circle: 1 g of fat would be as thin as a second marker. */}
         <div

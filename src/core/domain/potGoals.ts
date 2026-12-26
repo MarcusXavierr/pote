@@ -26,8 +26,12 @@ export type PotComparison = {
     | { kind: "default"; dailyKcal: number }
   /** Undefined for a nutrient whose suggestion rounds to 0 g. */
   bars: Record<keyof Grams, NutrientBar | undefined>
-  /** The oil to ask about, with the whole grams it would get. */
-  oil?: { food: Food; grams: number }
+  /** Undefined when there is nothing to say about the oil used in cooking. */
+  oil?:
+    /** Whether the person used it, with the whole grams it would get. */
+    | { kind: "ask"; food: Food; grams: number }
+    /** That same oil is in the pot, with these whole grams. */
+    | { kind: "counted"; grams: number }
 }
 
 /**
@@ -58,7 +62,9 @@ export function compareWithGoals(
       fat: compare("fat"),
       fiber: compare("fiber"),
     },
-    oil: totals.fat < suggested.fat * LITTLE_FAT ? findOil(pot, catalog) : undefined,
+    oil:
+      countOil(pot) ??
+      (totals.fat < suggested.fat * LITTLE_FAT ? findOil(pot, catalog) : undefined),
   }
 }
 
@@ -71,11 +77,20 @@ function getKcalToMention(potKcal: number, goals: Goals): PotComparison["kcal"] 
   return kcal === 0 || kcal === potKcal ? undefined : { kind: "one", kcal }
 }
 
+const getOilGrams = ({ foods }: Pot) =>
+  getTotals(foods.filter(({ food }) => food.id === OIL_ID)).grams
+
+/** Undefined at 0 g, as the list shows it. */
+function countOil(pot: Pot): PotComparison["oil"] {
+  const grams = getOilGrams(pot)
+  return grams === 0 ? undefined : { kind: "counted", grams }
+}
+
 /** Undefined when the person already counted a cooking fat, or when the pot would not give it a whole portion. */
 function findOil(pot: Pot, catalog: ReadonlyMap<string, Food>): PotComparison["oil"] {
   const food = catalog.get(OIL_ID)
   const hasCookingFat = pot.foods.some((item) => catalog.get(item.food.id)?.isCookingFat)
   if (!food || pot.foods.length === 0 || hasCookingFat) return undefined
-  const { grams } = getTotals(addFood(pot, food).foods.filter((item) => item.food.id === OIL_ID))
-  return grams === PORTIONS[food.group] ? { food, grams } : undefined
+  const grams = getOilGrams(addFood(pot, food))
+  return grams === PORTIONS[food.group] ? { kind: "ask", food, grams } : undefined
 }

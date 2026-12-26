@@ -18,7 +18,10 @@ const DOTS = {
 export function MacroAmount({ macro, grams }: MacroAmountProps) {
   const { letter, name } = getMacroTexts()[macro]
   return (
-    <span className="text-micro text-ink-muted inline-flex items-center gap-1 font-semibold whitespace-nowrap tabular-nums">
+    <span
+      data-macro={macro}
+      className="text-micro text-ink-muted inline-flex items-center gap-1 font-semibold whitespace-nowrap tabular-nums"
+    >
       <span aria-hidden="true" className={`size-2 flex-none rounded-full ${DOTS[macro]}`} />
       <span aria-hidden="true" className="text-ink font-extrabold">
         {letter}

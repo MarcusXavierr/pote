@@ -13,7 +13,7 @@ import { Placeholder } from "../Placeholder"
 import { PageLink } from "../TextLink"
 import { WhileReading } from "../WhileReading"
 import { MacroBar } from "./MacroBar"
-import { LoadingOilTip, OilTip } from "./OilTip"
+import { OilTip } from "./OilTip"
 import { useNumberDraft } from "./useNumberDraft"
 
 const MAX_KCAL = 9999
@@ -23,8 +23,6 @@ type CaloriesCardProps = {
   foods: ReadonlyMap<string, Food>
   /** Null when none are saved: the card then uses the default ones. */
   goals: Goals | null
-  /** It comes in place of the loading card, and not of another pot. */
-  isAfterReading: boolean
   onEdit: (edit: PotEdit) => void
   saveLabel: string
   /** The person wants to save the pot, as a new lunchbox or over the one it came from. */
@@ -37,7 +35,6 @@ export function CaloriesCard({
   pot,
   foods,
   goals,
-  isAfterReading,
   onEdit,
   saveLabel,
   onSave,
@@ -54,7 +51,7 @@ export function CaloriesCard({
   const card = useRef<HTMLElement>(null)
   const [addedOil, setAddedOil] = useState<string>()
   // So that the next time is announced again, and this one does not come back.
-  if (comparison.oil && addedOil !== undefined) setAddedOil(undefined)
+  if (comparison.oil?.kind === "ask" && addedOil !== undefined) setAddedOil(undefined)
 
   function addOil(oil: Food) {
     onEdit({ type: "add", food: oil })
@@ -85,7 +82,7 @@ export function CaloriesCard({
       bars={comparison.bars}
       note={m.pot_goals_legend()}
     >
-      <OilTip oil={comparison.oil} isAfterReading={isAfterReading} onAdd={addOil} />
+      <OilTip oil={comparison.oil} onAdd={addOil} />
       <output className="sr-only">{addedOil && m.foods_added({ food: addedOil })}</output>
       <SaveButton ref={saveButtonRef} label={saveLabel} disabled={grams === 0} onClick={onSave} />
     </CardFrame>
@@ -124,7 +121,6 @@ export function LoadingCaloriesCard() {
         </span>
       }
     >
-      <LoadingOilTip />
       {/* Without JavaScript it would do nothing. */}
       <SaveButton label={m.lunchbox_save()} disabled className="noscript:hidden" />
     </CardFrame>
@@ -154,11 +150,12 @@ const GoalsKcal = ({
   className = "",
 }: Pick<PotComparison, "kcal"> & { className?: string }) => (
   <p
-    className={`text-micro xl:text-support text-ink-muted mt-2.5 min-h-[1lh] leading-normal font-semibold lg:text-balance max-[22.5rem]:min-h-[2lh] lg:mt-0 lg:min-h-0 lg:flex-1 lg:text-end ${className}`}
+    className={`text-micro lg:text-support text-ink-muted mt-2.5 min-h-[1lh] leading-normal font-semibold lg:text-balance max-[22.5rem]:min-h-[2lh] lg:mt-0 lg:min-h-0 lg:flex-1 lg:text-end ${className}`}
   >
     {kcal?.kind === "default" && (
-      <span className="block text-balance">
-        {m.pot_default_goals({ kcal: formatWhole(kcal.dailyKcal) })}{" "}
+      // From one side of the card to the other, or one below the other beside the calories.
+      <span className="flex items-baseline justify-between gap-x-3 max-[22.5rem]:min-h-[inherit] max-[22.5rem]:items-center lg:flex-col lg:items-end">
+        <span>{m.pot_default_goals({ kcal: formatWhole(kcal.dailyKcal) })}</span>{" "}
         <PageLink to="/metas" oneLine>
           {m.pot_change_goals()}
         </PageLink>
@@ -218,10 +215,8 @@ function CardFrame({ cardRef, kcal, goalsKcal, nutrients, bars, note, children }
         {kcal}
         {goalsKcal}
       </div>
-      {/* Two boxes in each row on a phone, where four have no room for "de ~150 g". From `lg` the names, the bars and
-      the numbers are three columns that every row shares, and the rows spread over the height of the card, which is
-      the one of the pot beside it. */}
-      <dl className="mt-4 grid grid-cols-2 gap-2 min-[30rem]:max-lg:grid-cols-4 lg:mt-7 lg:flex-1 lg:grid-cols-[minmax(5.5rem,auto)_minmax(0,1fr)_minmax(7.5rem,auto)] lg:content-between lg:gap-x-4 lg:gap-y-2.5">
+      {/* From `lg` the names, the bars and the numbers are three columns that every row shares. */}
+      <dl className="mt-4 grid grid-cols-3 gap-2 lg:mt-5 lg:grid-cols-[minmax(5.5rem,auto)_minmax(0,1fr)_minmax(6.25rem,auto)] lg:gap-x-4 lg:gap-y-2.5">
         {MACROS.map((macro) => (
           <Nutrient
             key={macro}
@@ -234,7 +229,7 @@ function CardFrame({ cardRef, kcal, goalsKcal, nutrients, bars, note, children }
         ))}
       </dl>
       <p
-        className={`text-micro text-ink-muted mt-3 lg:mt-5 leading-normal font-semibold text-pretty ${isReading ? "noscript:hidden" : ""}`}
+        className={`text-micro text-ink-muted mt-3 leading-normal font-semibold text-pretty ${isReading ? "noscript:hidden" : ""}`}
       >
         {note}
       </p>
@@ -245,16 +240,33 @@ function CardFrame({ cardRef, kcal, goalsKcal, nutrients, bars, note, children }
 
 const MACROS = ["protein", "carbs", "fat", "fiber"] as const
 
-// Below `lg` each nutrient is a box of its color. From there it is a row.
-const COLORS = {
-  protein: "bg-macro-protein-tint text-macro-protein-ink",
-  carbs: "bg-macro-carb-tint text-macro-carb-ink",
-  fat: "bg-macro-fat-tint text-macro-fat-ink",
-  fiber: "bg-macro-fiber-tint text-macro-fiber-ink",
+// The shape below `lg`. From there every nutrient is a row.
+const CARD = {
+  row: "flex-col max-[22.5rem]:px-2",
+  amounts: "mt-1 flex-col lg:mt-0",
+  number: "text-[1.375rem]",
+  unit: "",
+  goal: "-mt-0.5 block",
+  bar: "mt-[7px] mb-px",
+}
+const STRIP = {
+  row: "col-span-3 min-h-11 items-center gap-3 lg:gap-4 bg-surface-sunken text-macro-fiber-ink",
+  amounts: "flex-1 items-center justify-end gap-3 text-ink-muted lg:gap-4",
+  number: "text-body",
+  unit: "sr-only",
+  goal: "",
+  bar: "order-first flex-1",
+}
+
+const LOOKS = {
+  protein: { ...CARD, colors: "bg-macro-protein-tint text-macro-protein-ink" },
+  carbs: { ...CARD, colors: "bg-macro-carb-tint text-macro-carb-ink" },
+  fat: { ...CARD, colors: "bg-macro-fat-tint text-macro-fat-ink" },
+  fiber: { ...STRIP, colors: "" },
 }
 
 type NutrientProps = {
-  macro: keyof Grams
+  macro: keyof typeof LOOKS
   name: string
   /** Undefined when there is nothing to compare with. */
   bar: { goal: number; filled: number } | "reading" | undefined
@@ -262,27 +274,34 @@ type NutrientProps = {
 }
 
 function Nutrient({ macro, name, bar, children }: NutrientProps) {
+  const look = LOOKS[macro]
   return (
     <div
-      className={`flex flex-col rounded-md px-3 py-2.5 lg:text-ink lg:col-span-3 lg:grid lg:min-h-0 lg:grid-cols-subgrid lg:items-center lg:bg-transparent lg:p-0 ${COLORS[macro]}`}
+      className={`flex rounded-md px-3 py-2.5 lg:text-ink lg:col-span-3 lg:grid lg:min-h-0 lg:grid-cols-subgrid lg:items-center lg:bg-transparent lg:p-0 ${look.row} ${look.colors}`}
     >
-      <dt className="text-micro leading-normal lg:text-item lg:font-bold">{name}</dt>
-      <dd className="text-micro lg:text-body lg:text-ink-muted mt-1 flex flex-col leading-normal font-bold whitespace-nowrap tabular-nums lg:col-span-2 lg:grid lg:grid-cols-subgrid lg:items-center lg:mt-0">
+      <dt className="text-micro leading-normal lg:text-body font-bold">{name}</dt>
+      <dd
+        className={`text-micro lg:text-body lg:text-ink-muted flex leading-normal font-bold whitespace-nowrap tabular-nums lg:col-span-2 lg:grid lg:grid-cols-subgrid lg:items-center ${look.amounts}`}
+      >
         <div className={`lg:text-end ${bar ? "lg:col-start-2 lg:font-semibold" : "lg:col-span-2"}`}>
-          <span className="text-ink lg:text-number-chip text-[1.375rem] leading-tight font-black lg:font-extrabold">
+          <span
+            className={`text-ink lg:text-body leading-tight font-black lg:font-extrabold ${look.number}`}
+          >
             {children}
           </span>{" "}
-          <span className={bar ? "noscript:not-sr-only! lg:sr-only" : ""}>{m.unit_grams()}</span>
-          {bar && bar !== "reading" && <GoalGrams goal={bar.goal} />}
+          <span className={bar ? `noscript:not-sr-only! lg:sr-only ${look.unit}` : ""}>
+            {m.unit_grams()}
+          </span>
+          {bar && bar !== "reading" && <GoalGrams goal={bar.goal} className={look.goal} />}
           {bar === "reading" && (
-            <span className="-mt-0.5 block noscript:hidden lg:hidden">&nbsp;</span>
+            <span className={`noscript:hidden lg:hidden ${look.goal}`}>&nbsp;</span>
           )}
         </div>
         {bar && (
           <MacroBar
             macro={macro}
             filled={bar === "reading" ? 0 : bar.filled}
-            className={`mt-[7px] mb-px lg:order-first lg:m-0 ${bar === "reading" ? "noscript:hidden" : ""}`}
+            className={`lg:order-first lg:m-0 ${look.bar} ${bar === "reading" ? "noscript:hidden" : ""}`}
           />
         )}
       </dd>
@@ -291,12 +310,12 @@ function Nutrient({ macro, name, bar, children }: NutrientProps) {
 }
 
 /** " de ~50 g". A screen reader says "de cerca de 50 g", because it does not read "~" well. */
-function GoalGrams({ goal }: { goal: number }) {
+function GoalGrams({ goal, className }: { goal: number; className: string }) {
   const grams = formatWhole(goal)
   return (
     <>
       {" "}
-      <span aria-hidden="true" className="lg:text-body -mt-0.5 block lg:inline">
+      <span aria-hidden="true" className={`lg:text-body lg:inline ${className}`}>
         {m.pot_of_goal({ goal: grams })}
       </span>{" "}
       <span className="sr-only">{m.pot_of_goal_spoken({ goal: grams })}</span>

@@ -37,14 +37,17 @@ export function PotRow({ pot, item, food, onEdit, onRemove }: PotRowProps) {
       data-food={id}
       className={`bg-surface focus:bg-brand-tint grid items-center gap-x-3 rounded-md p-4 transition-colors @max-[18.5rem]/pot:p-3 @2xl/pot:min-h-21 @2xl/pot:py-3.5 ${AREAS} ${item.locked ? "shadow-focus" : ""}`}
     >
-      <FoodSwatch swatch={food.swatch} className="size-9 [grid-area:swatch] @2xl/pot:size-10" />
+      <FoodSwatch
+        swatch={food.swatch}
+        className="size-9 [grid-area:swatch] @max-[23rem]/pot:self-start @2xl/pot:size-10"
+      />
       <p
         data-name
         className="text-body self-end leading-tight font-extrabold wrap-anywhere [grid-area:name]"
       >
         {name}
       </p>
-      {/* It uses a part of the padding, so that four long values stay in one line on most phones. */}
+      {/* It uses a part of the padding, so that four long values stay in one line on a phone. */}
       <div className="-me-2.5 mt-0.5 self-start [grid-area:values] @2xl/pot:me-0">
         <FoodValues values={{ ...totals, fiber }} macros={MACROS} />
       </div>

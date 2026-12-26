@@ -120,7 +120,7 @@ test("the first pot is next to the default goals, and saving goals takes the not
   const oil = page.getByRole("textbox", { name: "Gramas de Azeite de oliva extra virgem" })
   const undo = page.getByRole("button", { name: "Desfazer" })
   const bars = page.locator("[data-bar]")
-  const notice = page.getByText(/^Usando a meta padrão de 2100\s*kcal por dia\./)
+  const notice = page.getByText(/^Meta padrão: 2100\s*kcal por dia/)
   const changeGoals = page.getByRole("link", { name: "Mudar metas", exact: true })
 
   await page.goto("/")
@@ -148,6 +148,10 @@ test("the first pot is next to the default goals, and saving goals takes the not
   await expect(oil).toHaveValue("10")
   await expect(getKcal(page, "pt-BR")).toHaveValue("650")
   await expect(addOil).toBeHidden()
+  const counted = page.getByText(/^Você usou óleo no preparo, então contamos 10\s*g de azeite/)
+  await expect(counted).toBeVisible()
+  // It comes from the pot, so nothing has to remember it.
+  await expect(page).toHaveURL(/t260-10/)
   await undo.click()
   await expect(oil).toHaveCount(0)
   await expect(addOil).toBeVisible()

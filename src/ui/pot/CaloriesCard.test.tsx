@@ -34,9 +34,11 @@ import { BEANS, BROCCOLI, CHICKEN, GROUND_BEEF, LONG, OIL, RICE } from "./testFo
 
 const legend = page.getByText(/^A marquinha é a média sugerida/)
 /** Only without saved goals. */
-const notice = page.getByText(/^Usando a meta padrão de/)
+const notice = page.getByText(/^Meta padrão:/)
 const link = page.getByRole("link", { name: "Mudar metas", exact: true })
 const question = page.getByText("Usou óleo ou azeite no preparo?")
+/** In place of the question while the olive oil is in the pot. */
+const counted = page.getByText(/^Você usou óleo no preparo/)
 const suggested = page.getByText(/^recomendado pelas suas metas:/)
 
 const card = page.getByRole("region", { name: "Calorias do pote", exact: true })
@@ -190,9 +192,7 @@ describe("without saved goals the pot is next to the default ones, and the card 
       expect(document.querySelectorAll("[data-bar]")).toHaveLength(4)
       await expect.element(legend).toBeVisible()
       await expect.element(question).toBeVisible()
-      await expect
-        .element(notice)
-        .toHaveTextContent("Usando a meta padrão de 2100 kcal por dia. Mudar metas")
+      await expect.element(notice).toHaveTextContent("Meta padrão: 2100 kcal por dia")
       await expect.element(link).toHaveAttribute("href", "/metas")
       await expectEnoughContrast()
 
@@ -266,7 +266,7 @@ function getLines(node: Node, start: number, end: number) {
   return [...range.getClientRects()]
 }
 
-describe("the notice keeps the number with its unit, and the link beside its last words", () => {
+describe("the notice goes from one side of the card to the other on a phone, and is beside the calories on a computer", () => {
   for (const locale of ["pt-BR", "en"] as const) {
     for (const [width, calories] of [
       [320, "650"],
@@ -289,28 +289,35 @@ describe("the notice keeps the number with its unit, and the link beside its las
         await expect.element(change).toBeVisible()
         await settle()
 
-        const text = change.element().parentElement?.firstChild
+        const text = change.element().previousElementSibling?.firstChild
         const words = text?.textContent ?? ""
         const start = words.indexOf("2100")
         if (!text || start < 0) throw new Error("the notice has no calories")
+        const nutrients = page.getByRole("term").first().element().closest("dl")
         const measure = () => {
-          const [linkBox, ...others] =
-            change.element().querySelector("span")?.getClientRects() ?? []
-          const end = getLines(text, 0, words.trimEnd().length).at(-1)
+          const lines = getLines(text, 0, words.length)
+          const links = change.element().querySelector("span")?.getClientRects() ?? []
+          const [first, linkBox, content] = [lines[0], links[0], nutrients?.getBoundingClientRect()]
+          if (!first || !linkBox || !content) throw new Error("a part has no box")
           return {
             linesOfTheNumber: getLines(text, start, start + "2100 kcal".length).length,
-            linesOfTheLink: 1 + others.length,
-            isBesideTheText:
-              linkBox && end && Math.abs(linkBox.top - end.top) < 2 && linkBox.left >= end.right,
+            linesOfTheLink: links.length,
+            endsAtTheRight: Math.abs(linkBox.right - content.right) < 1,
+            startsAtTheLeft: Math.abs(first.left - content.left) < 1,
+            isOneRow: lines.length === 1 && Math.abs(linkBox.top - first.top) < 1,
           }
         }
-        await expect
-          .poll(measure)
-          .toEqual({ linesOfTheNumber: 1, linesOfTheLink: 1, isBesideTheText: true })
+        await expect.poll(measure).toEqual({
+          linesOfTheNumber: 1,
+          linesOfTheLink: 1,
+          endsAtTheRight: true,
+          startsAtTheLeft: width < 1024,
+          isOneRow: width === 360 || width === 390,
+        })
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(viewport)
         if (width === 1024) {
           const region = page.getByRole("region", { name: m.pot_kcal(), exact: true })
-          await expect.poll(() => region.element().clientHeight).toBe(616)
+          await expect.poll(() => region.element().clientHeight).toBe(560)
         }
         expectTapArea(change, 44)
         await expectEnoughContrast()
@@ -365,6 +372,7 @@ const getTip = () => {
   if (!tip) throw new Error("the tip is not on the page")
   return tip
 }
+const getTipHeight = () => getTip().getBoundingClientRect().height
 /** Puts the opening or the closing at this moment, and holds it there. */
 const holdTip = (ms: number) => {
   const running = getTip().getAnimations()
@@ -403,12 +411,16 @@ describe("the question about the oil", () => {
     await expect.element(addOil).not.toBeInTheDocument()
     await expect.element(card).toHaveFocus()
     await expect.element(oilAdded).toBeInTheDocument()
+    await expect
+      .element(counted)
+      .toHaveTextContent("Você usou óleo no preparo, então contamos 10 g de azeite.")
     await expectEnoughContrast()
 
     await undo.click()
     await expect.element(getGrams(OIL)).not.toBeInTheDocument()
     await expect.element(getGrams(RICE)).toHaveValue("508")
     await expect.element(question).toBeVisible()
+    await expect.element(counted).not.toBeInTheDocument()
     // Empty, so that adding it again is announced again.
     await expect.element(oilAdded).not.toBeInTheDocument()
   })
@@ -471,19 +483,19 @@ describe("the question about the oil", () => {
     await expect.element(undo).toHaveAttribute("aria-disabled", "true")
   })
 
-  test("undoing while it closes opens it again from there", async () => {
+  test("asking again while it closes opens it from there", async () => {
     await openWithRice()
     await expect.element(addOil).toBeVisible()
     await settle()
     const { height } = getTip().getBoundingClientRect()
-    press(addOil)
+    press(getLock(RICE))
     await expect.poll(() => holdTip(80)).not.toBe(0)
     const middle = getTip().getBoundingClientRect().height
     expect(middle).toBeGreaterThan(1)
     expect(middle).toBeLessThan(height - 1)
     expect(getTip().inert).toBe(true)
 
-    press(undo)
+    press(getLock(RICE))
     await expect.poll(() => getTip().inert).toBe(false)
     holdTip(0)
     expect(getTip().getBoundingClientRect().height).toBeCloseTo(middle, 0)
@@ -533,6 +545,110 @@ describe("the question about the oil", () => {
   })
 })
 
+describe("the message about the oil", () => {
+  test("follows the olive oil of the pot, wherever it came from", async () => {
+    await openBuilder({
+      potDraftStore: createStore(
+        createSaved([
+          [RICE, 425],
+          [OIL, 12],
+        ])
+      ),
+    })
+    await expect.element(counted).toMatchTextContent(/contamos 12\sg de azeite/)
+    await expect.element(counted).toBeVisible()
+    await expect.element(question).not.toBeVisible()
+    await expect.element(addOil).not.toBeInTheDocument()
+
+    await type(getGrams(OIL), "20")
+    await expect.element(counted).toMatchTextContent(/contamos 20\sg de azeite/)
+    await type(getGrams(OIL), "0")
+    await expect.element(counted).not.toBeVisible()
+    await getRemove(OIL).click()
+    await expect.element(question).toBeVisible()
+    await expect.element(counted).not.toBeInTheDocument()
+  })
+
+  test("does not come with another fat", async () => {
+    await openWithRice()
+    await expect.element(question).toBeVisible()
+    await add(LONG)
+    await expect.element(question).not.toBeVisible()
+    await expect.element(counted).not.toBeInTheDocument()
+  })
+
+  test("is not one more announcement", async () => {
+    await openWithRice()
+    await addOil.click()
+    await expect.element(counted).toBeVisible()
+    expect(counted.element().closest("output, [aria-live], [role=status], [role=alert]")).toBeNull()
+    const spoken = [...document.querySelectorAll("output, [aria-live], [role=alert]")]
+    expect(spoken.filter(({ textContent }) => /azeite/i.test(textContent))).toHaveLength(1)
+  })
+
+  for (const locale of ["pt-BR", "en"] as const) {
+    for (const width of [320, 360, 390, 1024, 1440]) {
+      test(`takes the place of the question and moves nothing, ${locale} at ${width}px`, async () => {
+        onTestFinished(() => overwriteGetLocale(() => "pt-BR"))
+        overwriteGetLocale(() => locale)
+        // Below `lg` the page has 16px at each side, and here there are 24.
+        await resize(width < 1024 ? width + 16 : width)
+        holdMotion()
+        await openWithRice()
+        const button = page.getByRole("button", { name: m.pot_oil_add_spoken({ grams: "10" }) })
+        const save = page.getByRole("button", { name: m.lunchbox_save() })
+        const region = page.getByRole("region", { name: m.pot_kcal(), exact: true })
+        await expect.element(button).toBeVisible()
+        await settle()
+        const measure = (box: Element) => {
+          const { top, height } = region.element().getBoundingClientRect()
+          const place = box.getBoundingClientRect()
+          return [
+            height,
+            place.top - top,
+            place.height,
+            save.element().getBoundingClientRect().top - top,
+          ]
+        }
+        const asking = page.getByText(m.pot_oil_question()).element().closest("div")
+        if (!asking) throw new Error("the question has no box")
+        const before = measure(asking)
+
+        press(button)
+        const text = page.getByText(m.pot_oil_counted({ grams: "10" }))
+        await expect.element(text).toBeVisible()
+        const box = text.element().parentElement
+        if (!box) throw new Error("the message has no box")
+        for (const frame of await watchFrames(() => measure(box))) expect(frame).toEqual(before)
+        // With room for its border, and in the middle also when it takes only one line.
+        const { height } = text.element().getBoundingClientRect()
+        const [, , boxHeight = 0] = before
+        expect(height).toBeLessThanOrEqual(boxHeight - 16)
+        expect(getMiddle(text.element().getBoundingClientRect())).toBeCloseTo(
+          getMiddle(box.getBoundingClientRect()),
+          0
+        )
+        if (width === 1440) expect(height).toBe(20)
+        await expectEnoughContrast()
+      })
+    }
+  }
+})
+
+test("the message keeps its box with more grams than the question offers", async () => {
+  await resize(376)
+  await openWithRice()
+  await addOil.click()
+  await expect.element(counted).toBeVisible()
+  await settle()
+  const height = getTipHeight()
+  await type(getGrams(OIL), "50")
+  await type(kcal, "3000")
+  await type(getGrams(OIL), "150")
+  await expect.element(counted).toMatchTextContent(/contamos 150\sg de azeite/)
+  await expect.poll(getTipHeight).toBe(height)
+})
+
 for (const width of [1440, 1024]) {
   test(`the drawing keeps its size while the question comes and goes (${width})`, async () => {
     await resize(width)
@@ -565,144 +681,53 @@ for (const width of [1440, 1024]) {
   })
 }
 
-/** Of each nutrient: a box on a phone, and a row on a computer. */
-const getBoxes = () =>
-  page
+/** Of each nutrient, from the top of the card, so that nothing above it counts. */
+const getBoxes = () => {
+  const { top } = card.element().getBoundingClientRect()
+  return page
     .getByRole("term")
     .elements()
-    .map((name) => (name.parentElement ?? name).getBoundingClientRect())
-
-/** From the top of the card, so that nothing above it counts. */
-const getRowTops = () => {
-  const { top } = card.element().getBoundingClientRect()
-  return getBoxes().map((row) => Math.round(row.top - top))
+    .map((name) => {
+      const box = (name.parentElement ?? name).getBoundingClientRect()
+      return [box.left, box.top - top, box.width, box.height].map(Math.round)
+    })
 }
 
-describe("on a computer the rows use the height of the card, with and without the question", () => {
-  for (const width of [1440, 1024]) {
-    for (const [name, ports] of [
-      ["default goals", {}],
-      ["saved goals", withGoals(DEFAULT_GOALS)],
+describe("the nutrients keep their places when the pot is read", () => {
+  for (const width of [320, 360, 390, 768, 1024, 1440]) {
+    for (const [name, saved] of [
+      ["default", null],
+      ["saved", TWO_MEALS],
     ] as const) {
-      test(`${name} at ${width}px`, async () => {
-        await resize(width)
-        await openBuilder(ports)
-        await expect.element(legend).toBeVisible()
-        const save = page.getByRole("button", { name: "Salvar marmita" })
-        const getTop = (part: typeof save) => part.element().getBoundingClientRect().top
-        const getFree = (above: Element) =>
-          Math.round(getTop(save) - above.getBoundingClientRect().bottom)
-        await expect.poll(() => getFree(legend.element())).toBe(60)
-        const closed = getRowTops()
+      test(`${name} goals at ${width}px`, async () => {
+        // Below `lg` the page has 16px at each side, and here there are 24.
+        await resize(width < 1024 ? width + 16 : width)
+        const reading = createSlow<Goals | null>()
+        await openBuilder({
+          goalsStore: { read: () => reading.promise, save: async () => {} },
+          potDraftStore: createStore(createSaved([[RICE, 508]])),
+        })
+        await expect.element(legend).toBeInTheDocument()
+        await document.fonts.ready
+        const before = getBoxes()
+        reading.finish(saved)
+        await expect.element(kcal).toBeVisible()
+        await expect.poll(getBoxes).toEqual(before)
 
-        await add(RICE)
-        await expect.element(question).toBeVisible()
-        await settle()
-        await expect.poll(() => getFree(getTip())).toBe(20)
-        // The first row stays, and the last one moves half of what the question takes.
-        const getMoves = () => getRowTops().map((top, row) => (closed[row] ?? 0) - top)
-        await expect.poll(() => getMoves()[0]).toBe(0)
-        await expect.poll(() => getMoves()[3]).toBe(40)
+        const [protein = [], carbs = [], fat = [], fiber = []] = before
+        const tops = [protein, carbs, fat, fiber].map(([, top]) => top)
+        if (width < 1024) {
+          // Three equal boxes, and the fiber below them over the whole width.
+          expect(new Set(tops.slice(0, 3)).size).toBe(1)
+          expect(Math.abs((protein[2] ?? 0) - (fat[2] ?? 0))).toBeLessThanOrEqual(1)
+          expect(fiber[2]).toBeGreaterThan(3 * (carbs[2] ?? 0))
+          expect(fiber[3]).toBe(44)
+        } else {
+          // Four rows of 24px, with 10 between them.
+          expect(tops.map((top) => (top ?? 0) - (tops[0] ?? 0))).toEqual([0, 34, 68, 102])
+        }
       })
     }
-  }
-})
-
-for (const width of [1440, 360]) {
-  test(`the rows do not jump when the pot is read, even with the question (${width})`, async () => {
-    // The page has 16px at each side on a phone, and here there are 24.
-    await resize(width === 360 ? width + 16 : width)
-    const reading = createSlow<Goals | null>()
-    await openBuilder({
-      goalsStore: { read: () => reading.promise, save: async () => {} },
-      potDraftStore: createStore(createSaved([[RICE, 508]])),
-    })
-    await expect.element(legend).toBeInTheDocument()
-    const before = getRowTops()
-    // As soon as it is on the page, or a slow computer would only see the end.
-    const held = new Promise<number>((resolve) => {
-      const observer = new MutationObserver(() => {
-        if (!document.querySelector("[data-oil-tip]")) return
-        observer.disconnect()
-        resolve(holdTip(0))
-      })
-      observer.observe(document.body, { childList: true, subtree: true })
-    })
-    reading.finish(DEFAULT_GOALS)
-    // On a phone it opens below the rows, and is there at once.
-    if (width === 1440) expect(await held).not.toBe(0)
-    else expect(await held).toBe(0)
-    expect(getRowTops()).toEqual(before)
-  })
-}
-
-test("a pot from another tab, also with the question, appears still", async () => {
-  await resize(1440)
-  const potDraftStore = createStore(createSaved([[RICE, 508]]))
-  await openBuilder({ ...withGoals(DEFAULT_GOALS), potDraftStore })
-  await expect.element(question).toBeVisible()
-  await settle()
-  const before = getRowTops()
-  const old = getTip()
-  await potDraftStore.save({ ...createSaved([[RICE, 547]]), kcal: 700 })
-  // As soon as it is on the page, or a slow computer would only see the end.
-  const arrived = new Promise<{ moving: number; rows: number[] }>((resolve) => {
-    const observer = new MutationObserver(() => {
-      if (old.isConnected) return
-      observer.disconnect()
-      resolve({ moving: holdTip(0), rows: getRowTops() })
-    })
-    observer.observe(document.body, { childList: true, subtree: true })
-  })
-  returnToTab()
-  expect(await arrived).toEqual({ moving: 0, rows: before })
-  await expect.element(kcal).toHaveValue("700")
-})
-
-describe("below a computer the nutrients are four equal boxes, also while the pot is read", () => {
-  for (const [width, columns] of [
-    [320, 2],
-    [360, 2],
-    [390, 2],
-    [480, 4],
-    [768, 4],
-  ] as const) {
-    test(`${columns} in each row at ${width}px`, async () => {
-      // The page has 16px at each side, and here there are 24.
-      await resize(width + 16)
-      const reading = createSlow<Goals | null>()
-      await openBuilder({
-        goalsStore: { read: () => reading.promise, save: async () => {} },
-        potDraftStore: createStore({
-          ...createSaved([
-            [CHICKEN, 400],
-            [RICE, 440],
-            [BEANS, 158],
-          ]),
-          kcal: 1300,
-        }),
-      })
-      const getSizes = () =>
-        getBoxes().map((box) => `${Math.round(box.width)} x ${Math.round(box.height)}`)
-      await expect.element(legend).toBeInTheDocument()
-      const sizes = getSizes()
-
-      reading.finish(DEFAULT_GOALS)
-      await expect.element(kcal).toBeVisible()
-      await expect.poll(getSizes).toEqual(sizes)
-      expect(new Set(sizes).size).toBe(1)
-      expect(new Set(getBoxes().map(({ top }) => Math.round(top))).size).toBe(4 / columns)
-      expect(new Set(getBoxes().map(({ left }) => Math.round(left))).size).toBe(columns)
-      for (const [index, amount] of page.getByRole("definition").elements().entries()) {
-        for (const text of amount.querySelectorAll("span:not(.sr-only)")) {
-          const { right } = getBoxes()[index] ?? new DOMRect()
-          const words = document.createRange()
-          words.selectNodeContents(text)
-          expect(words.getBoundingClientRect().right).toBeLessThanOrEqual(right - 12)
-        }
-      }
-      await expectEnoughContrast()
-    })
   }
 })
 
@@ -735,8 +760,8 @@ test("in English, the fullest card is still as tall as the drawing", async () =>
   const [drawing, beside] = [m.builder_title(), m.pot_kcal()].map((name) =>
     page.getByRole("region", { name, exact: true }).element()
   )
-  expect(drawing?.clientHeight).toBe(616)
-  expect(beside?.clientHeight).toBe(616)
+  expect(drawing?.clientHeight).toBe(560)
+  expect(beside?.clientHeight).toBe(560)
 })
 
 describe("the question and its button are on one row, in a box with no empty strip", () => {
@@ -793,7 +818,7 @@ for (const width of [336, 1024]) {
   })
 }
 
-for (const width of [1440, 1024, 480, 390, 360, 320]) {
+for (const width of [1440, 1024, 390, 360, 320]) {
   test(`the largest numbers fit at ${width}px`, async () => {
     await resize(width)
     const goals: Goals = {

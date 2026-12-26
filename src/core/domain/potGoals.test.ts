@@ -3,7 +3,7 @@ import { describe, test } from "node:test"
 import type { Food, FoodGroup } from "./food.ts"
 import { DEFAULT_GOALS, type Goals, type MealSplit } from "./goals.ts"
 import { addFood, changeKcal, type Pot, startPot, toggleLock } from "./pot.ts"
-import { compareWithGoals, MARKER_PLACE } from "./potGoals.ts"
+import { compareWithGoals, MARKER_PLACE, type PotComparison } from "./potGoals.ts"
 
 function createFood(
   id: string,
@@ -174,7 +174,7 @@ describe("without saved goals", () => {
     const pot = createPot(650, [RICE])
     const { bars, oil } = compare(pot, null)
     assert.deepEqual(bars, compare(pot).bars)
-    assert.deepEqual(oil, { food: OIL, grams: 10 })
+    assert.deepEqual(oil, { kind: "ask", food: OIL, grams: 10 })
   })
 
   test("the calories are always the default ones of the day", () => {
@@ -187,11 +187,13 @@ describe("without saved goals", () => {
   })
 })
 
-const getOil = (pot: Pot, goals = DEFAULT_GOALS) => compare(pot, goals).oil
+/** The offer, or undefined when nothing is asked. */
+const getOil = (pot: Pot, goals = DEFAULT_GOALS) => getOffer(compare(pot, goals))
+const getOffer = ({ oil }: PotComparison) => (oil?.kind === "ask" ? oil : undefined)
 
 describe("the oil", () => {
   test("is offered from the first food, with what it would get", () => {
-    assert.deepEqual(getOil(createPot(650, [RICE])), { food: OIL, grams: 10 })
+    assert.deepEqual(getOil(createPot(650, [RICE])), { kind: "ask", food: OIL, grams: 10 })
     // 4.5 g of fat for a suggestion of 18.6.
     assert.equal(getOil(createPot(675, FIVE))?.food, OIL)
   })
@@ -203,7 +205,7 @@ describe("the oil", () => {
   })
 
   test("is not offered with half of the suggested fat or more", () => {
-    assert.equal(comparePlate({ fat: 9.4 }).oil?.food, OIL)
+    assert.equal(getOffer(comparePlate({ fat: 9.4 }))?.food, OIL)
     assert.equal(comparePlate({ fat: 9.5 }).oil, undefined)
     assert.equal(getOil(createPot(650, [GROUND_BEEF, RICE, BEANS, BROCCOLI])), undefined)
   })
@@ -239,5 +241,37 @@ describe("the oil", () => {
   test("needs to be in the catalog", () => {
     const catalog = new Map([[RICE.id, RICE]])
     assert.equal(compareWithGoals(createPot(650, [RICE]), DEFAULT_GOALS, catalog).oil, undefined)
+  })
+})
+
+/** Rice with this much of a fat. */
+const withFat = (food: Food, grams: number): Pot => {
+  const pot = createPot(2000, [RICE, food])
+  return {
+    ...pot,
+    foods: pot.foods.map((item) => (item.food.id === food.id ? { ...item, grams } : item)),
+  }
+}
+
+describe("the olive oil in the pot", () => {
+  test("is counted with its whole grams, whatever the fat of the pot", () => {
+    for (const goals of [DEFAULT_GOALS, null]) {
+      assert.deepEqual(compare(withFat(OIL, 10), goals).oil, { kind: "counted", grams: 10 })
+      assert.deepEqual(compare(withFat(OIL, 99.6), goals).oil, { kind: "counted", grams: 100 })
+    }
+    assert.deepEqual(compare(withFat(OIL, 1)).oil, { kind: "counted", grams: 1 })
+  })
+
+  test("is counted even when it is not in the catalog", () => {
+    const { oil } = compareWithGoals(withFat(OIL, 10), DEFAULT_GOALS, new Map())
+    assert.deepEqual(oil, { kind: "counted", grams: 10 })
+  })
+
+  test("is neither counted nor asked about at what the list shows as 0 g", () => {
+    for (const grams of [0, 0.4]) assert.equal(compare(withFat(OIL, grams)).oil, undefined)
+  })
+
+  test("is not counted for another fat", () => {
+    assert.equal(compare(withFat(BUTTER, 10)).oil, undefined)
   })
 })

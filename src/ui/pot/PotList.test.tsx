@@ -16,10 +16,12 @@ import {
   createSaved,
   createStore,
   getAdd,
+  getGrams,
   getRemove,
   list as region,
   openBuilder,
   search,
+  type,
   undo,
 } from "./testBuilder"
 import { BEANS, CHICKEN, LONG, RICE } from "./testFoods"
@@ -208,3 +210,159 @@ for (const width of [320, 360, 390, 1440]) {
     }
   })
 }
+
+// Real foods, with grams that use the whole line of a phone of 360px, almost all of it, or more.
+const PLAIN = createTestFood("taco:1", { kcal: 124, protein: 2.6, carbs: 25.8, fat: 1, fiber: 2.7 })
+const CHICKPEAS = createTestFood("usda:16057", {
+  kcal: 164,
+  protein: 8.9,
+  carbs: 27.4,
+  fat: 2.6,
+  fiber: 7.6,
+})
+const MEATBALLS = createTestFood("taco:331", {
+  kcal: 272,
+  protein: 18.2,
+  carbs: 14.3,
+  fat: 15.8,
+  fiber: null,
+})
+
+function createTestFood(id: string, per100g: Food["per100g"]): Food {
+  return { ...RICE, id, name: `Alimento ${id}`, per100g }
+}
+
+const STEPS = {
+  ...createSaved([
+    [PLAIN, 400],
+    [CHICKPEAS, 400],
+    [MEATBALLS, 100],
+    [CHICKEN, 100],
+    [RICE, 400],
+  ]),
+  kcal: 2095,
+}
+
+/** What people see in a row: where its macros start, their lines, and the space from each value to the next dot. */
+function measureMacros(food: Food) {
+  const row = getRow(food)
+  const { left, height } = row.getBoundingClientRect()
+  const macros = [...row.querySelectorAll("[data-macro]")].map((macro) => {
+    const text = document.createRange()
+    // Not the name for screen readers, which is before it.
+    text.selectNode(macro.lastElementChild?.lastChild ?? macro)
+    const { top } = macro.getBoundingClientRect()
+    return {
+      top,
+      left: macro.getBoundingClientRect().left,
+      right: text.getBoundingClientRect().right,
+    }
+  })
+  const tops = [...new Set(macros.map(({ top }) => top))]
+  return {
+    height: Math.round(height),
+    start: Math.round((macros[0]?.left ?? 0) - left),
+    lines: macros.map(({ top }) => tops.indexOf(top)),
+    lefts: macros.map((macro) => Math.round(macro.left - left)),
+    gaps: macros
+      .slice(1)
+      .map((macro, index) => Math.round(macro.left - (macros[index]?.right ?? 0))),
+  }
+}
+
+/** The page has 16px at each side of a phone, and here there are 24. */
+const resize = (width: number) => page.viewport(width + 16, 800)
+
+async function openSteps(width: number) {
+  const { innerWidth, innerHeight } = window
+  onTestFinished(() => page.viewport(innerWidth, innerHeight))
+  await resize(width)
+  holdMotion()
+  await openBuilder({ potDraftStore: createStore(STEPS) }, [
+    PLAIN,
+    CHICKPEAS,
+    MEATBALLS,
+    CHICKEN,
+    RICE,
+  ])
+  await expect.element(getRemove(CHICKEN)).toBeInTheDocument()
+  await document.fonts.ready
+}
+
+/** What the meatballs and the plain food look like in the first frame of the new width. */
+async function turn(width: number) {
+  const turned = new Promise<ReturnType<typeof measureMacros>[]>((resolve) => {
+    const measure = () => resolve([MEATBALLS, PLAIN].map(measureMacros))
+    // After the page heard about it, and before that frame is painted.
+    window.addEventListener("resize", () => requestAnimationFrame(measure), { once: true })
+  })
+  await resize(width)
+  return turned
+}
+
+const ONE_LINE = [0, 0, 0, 0]
+const wide = { lines: ONE_LINE, gaps: [12, 12, 12] }
+
+describe("on a phone each food decides how its four macros fit", () => {
+  test("with 12px between them, or with 10, or in two columns, and the others do not follow", async () => {
+    await openSteps(360)
+    // Short, long and zero values.
+    for (const food of [PLAIN, CHICKEN, RICE]) {
+      await expect.poll(() => measureMacros(food)).toMatchObject({ ...wide, start: 16 })
+    }
+    const tight = { lines: ONE_LINE, gaps: [10, 10, 10], start: 16 }
+    await expect.poll(() => measureMacros(CHICKPEAS)).toMatchObject(tight)
+    await expect
+      .poll(() => measureMacros(MEATBALLS))
+      .toMatchObject({
+        lines: [0, 0, 1, 1],
+        start: 16,
+      })
+    const { lefts, gaps } = measureMacros(MEATBALLS)
+    expect(lefts.slice(2)).toEqual(lefts.slice(0, 2))
+    // From the longer of the two values.
+    expect(Math.min(gaps[0] ?? 0, gaps[2] ?? 0)).toBe(12)
+  })
+
+  test("again after a change of grams, and only the new line makes the row taller", async () => {
+    await openSteps(360)
+    await expect.poll(() => measureMacros(MEATBALLS).lines).toEqual([0, 0, 1, 1])
+    const { height } = measureMacros(MEATBALLS)
+    // To "P 0,9 g C 0,7 g G 0,8 g".
+    await type(getGrams(MEATBALLS), "5")
+    await expect.poll(() => measureMacros(MEATBALLS)).toMatchObject(wide)
+    const line = height - measureMacros(MEATBALLS).height
+    expect(line).toBeGreaterThan(14)
+    expect(line).toBeLessThan(21)
+    expect(measureMacros(MEATBALLS).height).toBe(measureMacros(CHICKPEAS).height)
+    await undo.click()
+    await expect.poll(() => measureMacros(MEATBALLS).height).toBe(height)
+  })
+
+  test("again when the phone turns, before anybody sees it", async () => {
+    await openSteps(320)
+    for (const food of [MEATBALLS, PLAIN]) {
+      await expect.poll(() => measureMacros(food).lines).toEqual([0, 0, 1, 1])
+    }
+    expect(await turn(360)).toMatchObject([{ lines: [0, 0, 1, 1] }, wide])
+    // Under the name, where long values also fit.
+    expect(await turn(480)).toMatchObject([
+      { ...wide, start: 64 },
+      { ...wide, start: 64 },
+    ])
+  })
+
+  for (const [width, start] of [
+    [320, 12],
+    [390, 16],
+    [412, 64],
+  ] as const) {
+    test(`every line starts in the same place at ${width}px`, async () => {
+      await openSteps(width)
+      for (const food of [PLAIN, CHICKPEAS, MEATBALLS, CHICKEN, RICE]) {
+        await expect.poll(() => measureMacros(food).start).toBe(start)
+      }
+      await expect.poll(() => measureMacros(CHICKEN)).toMatchObject(wide)
+    })
+  }
+})
